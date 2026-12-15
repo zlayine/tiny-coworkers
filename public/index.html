@@ -44,6 +44,74 @@
               <svg viewBox="0 0 20 20"><path d="M1 4h3m3 0h12M1 10h3m3 0h12M1 16h3m3 0h12" /></svg>
             </button>
           </div>
+          <button
+            id="settings"
+            aria-label="Office settings"
+            title="Office settings"
+            popovertarget="sky-panel"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path
+                d="M10 2h4l.6 2.7 2.4 1.4 2.6-.8 2 3.5-2 1.9v2.6l2 1.9-2 3.5-2.6-.8-2.4 1.4L14 22h-4l-.6-2.7L7 17.9l-2.6.8-2-3.5 2-1.9v-2.6l-2-1.9 2-3.5 2.6.8 2.4-1.4z"
+              />
+              <circle cx="12" cy="12" r="3.4" />
+            </svg>
+          </button>
+          <div id="sky-panel" popover role="dialog" aria-labelledby="settings-title">
+            <div class="settings-heading">
+              <h2 id="settings-title">Settings</h2>
+              <button popovertarget="sky-panel" popovertargetaction="hide" aria-label="Close settings">×</button>
+            </div>
+            <label class="preference">
+              <span>Privacy mode<small>Hide task details and project names.</small></span>
+              <input type="checkbox" role="switch" id="privacy" />
+            </label>
+            <label class="preference">
+              Default view
+              <select class="office-select" id="default-view">
+                <option value="floor">Office</option>
+                <option value="list">List</option>
+              </select>
+            </label>
+            <label class="preference">
+              <span>Finished sidebar<small>Open when new results arrive.</small></span>
+              <input type="checkbox" role="switch" id="auto-finished" checked />
+            </label>
+            <label class="preference">
+              <span>Agent animations<small>Walk to and from desks.</small></span>
+              <input type="checkbox" role="switch" id="agent-motion" checked />
+            </label>
+            <details id="projects">
+              <summary>Project filters <span id="filter-status"></span></summary>
+              <div id="project-options"></div>
+              <button id="show-all" hidden>Show all projects</button>
+            </details>
+            <label for="daylight">Office lighting</label>
+            <output for="daylight" id="sky-mode"></output>
+            <div class="sky-track">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 6v6l4 2" />
+              </svg>
+              <input type="range" id="daylight" min="0" max="100" value="0" />
+            </div>
+            <div class="lamp-setting">
+              <label for="lamp">Default night light</label>
+              <select class="office-select" id="lamp" aria-describedby="lamp-tip">
+                <option value="halo">Amber halo</option>
+                <option value="beam">Mint beam</option>
+                <option value="prism">Violet prism</option>
+              </select>
+              <p id="lamp-tip">Select a lamp to change it for one agent.</p>
+            </div>
+            <button id="reset-settings">Reset to defaults</button>
+            <div id="reset-warning" hidden>
+              <p>Resetting will show private tasks and project names.</p>
+              <button id="cancel-reset">Cancel</button>
+              <button id="confirm-reset">Reset and show tasks</button>
+            </div>
+            <span id="settings-status" role="status"></span>
+          </div>
         </div>
       </div>
     </header>
@@ -90,6 +158,11 @@
       <h2 id="result-name"></h2>
       <p id="result-parent"></p>
       <p id="result-body"></p>
+      <div id="result-activity" hidden>
+        <h3 id="result-history-title">Activity history</h3>
+        <span id="result-scope"></span>
+        <ol class="timeline" id="result-history" aria-labelledby="result-history-title" tabindex="0"></ol>
+      </div>
       <p id="read-error" role="alert"></p>
       <button id="ack">✓ Mark as read</button>
     </dialog>
@@ -97,20 +170,29 @@
       <button id="close" aria-label="Close">×</button>
       <div id="kicker"></div>
       <h2 id="title"></h2>
-      <div id="lighting" hidden>
+      <div id="coverage" hidden>
+        <p id="sync-warning"></p>
+        <h3>Active agents</h3>
+        <p>
+          Only local Codex tasks and recorded subagents appear here. Cloud-only ChatGPT agents
+          aren’t visible.
+        </p>
+        <p>Office checks every 2 seconds and hides agents after 10 minutes without an update.</p>
+        <h3>At each desk</h3>
+        <p>
+          Select an agent for updates or recent actions. The title names the thread.
+          A branch may cover other work.
+        </p>
+        <h3>Finished work</h3>
+        <p>Local previews stay until you mark them as read.</p>
         <p id="sun-info"></p>
-        <label for="lamp">Night light</label>
-        <select id="lamp">
-          <option value="halo">Amber halo</option>
-          <option value="beam">Mint beam</option>
-          <option value="prism">Violet prism</option>
-        </select>
+        <p class="cat-tip">Tip · Select a cat to send it for a walk.</p>
       </div>
       <p id="details"></p>
       <div id="activity" hidden>
         <h3 id="history-title">Activity history</h3>
         <span id="history-scope"></span>
-        <ol id="history" aria-labelledby="history-title" tabindex="0"></ol>
+        <ol class="timeline" id="history" aria-labelledby="history-title" tabindex="0"></ol>
       </div>
     </dialog>
   </body>

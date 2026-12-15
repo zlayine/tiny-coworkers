@@ -5,6 +5,7 @@ const dialog = $('#task')
 const capacity = 12
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const report = $('#report')
+const resultHistory = $('#result-history')
 const cards = new Map()
 let lastAcknowledged = 0
 let chosen,
@@ -26,13 +27,21 @@ function openReport(update) {
   $('#read-error').textContent = ''
   $('#portrait').replaceChildren(standing(update.avatar))
   $('#result-owner').textContent = owner(update)
-  $('#result-time').textContent = update.outcome + ' · ' + new Date(update.at).toLocaleString()
+  const completed = document.createElement('time')
+  updateActivityTime(completed, update.at)
+  $('#result-time').replaceChildren(update.outcome + ' · ', completed)
   $('#result-name').textContent = update.name
   $('#result-parent').textContent = update.parentTitle
     ? 'Parent thread · ' + update.parentTitle
     : ''
   $('#result-body').textContent = summary(update)
+  const events = update.activityHistory ?? []
+  $('#result-activity').hidden = privacy.checked
+  $('#result-scope').textContent = events.length ? 'This turn · Newest first' : 'No recorded activity for this turn'
+  resultHistory.hidden = !events.length
+  resultHistory.replaceChildren(...events.map(activityRow))
   report.showModal()
+  report.scrollTop = resultHistory.scrollTop = 0
 }
 function card(update) {
   const button = document.createElement('button')
@@ -85,6 +94,7 @@ compactReports.onchange = updatePosition
 function renderUpdates(updates) {
   if (confirming) return
   unread = updates
+  if (report.open) refreshAges(report)
   for (const [id, button] of cards) {
     if (!updates.some((item) => item.id === id)) {
       button.remove()
@@ -98,19 +108,41 @@ function renderUpdates(updates) {
     cards.set(update.id, button)
     reports.prepend(button)
   }
-  if (!updates.length) $('#all-error').textContent = ''
+  if (!updates.length) {
+    $('#all-error').textContent = ''
+    if (!autoFinished.checked) collapsed = true
+  }
   showSidebar()
   updatePosition()
 }
 const lamp = $('#lamp')
+const daylight = $('#daylight')
+const privacy = $('#privacy')
+const defaultView = $('#default-view')
+const autoFinished = $('#auto-finished')
+const motion = $('#agent-motion')
+const excluded = new Set()
+let source,
+  results = []
+const firstManual = 14 // Leave room for the clock at the start of the track.
 let collapsed = false
 try {
+  privacy.checked = localStorage.getItem('office.privacy') === 'true'
+  defaultView.value = localStorage.getItem('office.view') === 'list' ? 'list' : 'floor'
+  autoFinished.checked = localStorage.getItem('office.finished.auto') !== 'false'
+  motion.checked = localStorage.getItem('office.motion') !== 'false'
   const style = localStorage.getItem('office.lamp')
   if ([...lamp.options].some((option) => option.value === style)) lamp.value = style
   collapsed = localStorage.getItem('office.finished.closed') === 'true'
+  const level = Number(localStorage.getItem('office.daylight'))
+  if (Number.isInteger(level) && level >= firstManual && level <= 100) daylight.value = level
+  const projects = JSON.parse(localStorage.getItem('office.excluded') || '[]')
+  if (Array.isArray(projects))
+    for (const name of projects) if (typeof name === 'string') excluded.add(name)
 } catch {
   // Storage is optional in private browsing.
 }
+if (!autoFinished.checked) collapsed = true
 function showSidebar() {
   const open = unread.length > 0 && !collapsed
   $('#waiting').hidden = !unread.length
@@ -129,16 +161,22 @@ function remember(key, value) {
     // Keep the preference for this page only.
   }
 }
-function toggleSidebar(close) {
+function setCollapsed(close) {
   collapsed = close
   remember('office.finished.closed', String(close))
   showSidebar()
+}
+function toggleSidebar(close) {
+  setCollapsed(close)
   $(close ? '#reopen' : '#hide-finished').focus()
 }
 $('#hide-finished').onclick = () => toggleSidebar(true)
 $('#reopen').onclick = () => toggleSidebar(false)
 $('#dismiss').onclick = () => report.close()
 report.onclose = () => {
+  if (report.open) return
+  resultHistory.replaceChildren()
+  $('#result-activity').hidden = true
   chosen = undefined
   $('#portrait').replaceChildren()
   for (const field of report.querySelectorAll('p,strong,h2')) field.textContent = ''
@@ -154,15 +192,21 @@ async function acknowledge(all) {
   $('#ack').disabled = $('#ack-all').disabled = true
   reports.inert = true
   try {
-    const response = await fetch('/ack', {
-      method: 'POST',
-      headers: { 'X-Office-Ack': all ? 'through:' + id : id },
-      signal: AbortSignal.timeout(4000),
-    })
-    if (response.status !== 204) throw new Error()
+    // A queue-wide acknowledgement would also consume filtered projects.
+    const read = new Set(all ? unread.map((item) => item.id) : [id])
+    const targets = all && !excluded.size ? ['through:' + id] : read
+    for (const target of targets) {
+      const response = await fetch('/ack', {
+        method: 'POST',
+        headers: { 'X-Office-Ack': target },
+        signal: AbortSignal.timeout(4000),
+      })
+      if (response.status !== 204) throw new Error()
+    }
     confirming = false
     lastAcknowledged++
-    renderUpdates(all ? [] : unread.filter((item) => item.id !== id))
+    results = results.filter((item) => !read.has(item.id))
+    renderUpdates(visibleResults())
     reports.inert = false
     if (!report.open) {
       const target = reports.children[reportIndex()] ?? $('#live')
@@ -221,6 +265,10 @@ function activityRow({ label, at }) {
   row.append(description, time)
   return row
 }
+function refreshAges(list) {
+  for (const time of list.querySelectorAll('time[datetime]'))
+    updateActivityTime(time, Date.parse(time.dateTime))
+}
 function showHistory(agent) {
   const events = agent.activityHistory?.length
     ? agent.activityHistory
@@ -228,7 +276,7 @@ function showHistory(agent) {
   const signature = JSON.stringify(events)
   if (signature === displayedHistory) {
     // Refresh ages on the normal poll without resetting the scroll position.
-    historyList.querySelectorAll('time').forEach((time, i) => updateActivityTime(time, events[i].at))
+    refreshAges(historyList)
     return
   }
   displayedHistory = signature
@@ -246,21 +294,17 @@ function clearDetails() {
   for (const selector of ['#kicker', '#title', '#details']) $(selector).textContent = ''
 }
 function updateDetails() {
-  $('#lighting').hidden = selectedId !== undefined
+  $('#coverage').hidden = selectedId !== undefined
   if (selectedId === undefined) {
-    $('#kicker').textContent = 'Coverage'
+    $('#kicker').textContent = lastCheck
+      ? 'Last synced · ' + new Date(lastCheck).toLocaleTimeString()
+      : 'Coverage'
     $('#title').textContent = snapshot ? 'Local Codex activity' : 'Local status unavailable'
-    const checked = lastCheck
-      ? 'Last checked at ' + new Date(lastCheck).toLocaleTimeString() + '. '
-      : ''
-    const missing =
-      snapshot && (snapshot.stale || snapshot.unavailable)
-        ? snapshot.stale + ' stale, ' + snapshot.unavailable + ' unavailable. '
+    $('#sync-warning').textContent = !snapshot
+      ? 'Waiting to reconnect to the local service.'
+      : snapshot.stale || snapshot.unavailable
+        ? 'Excluded from the count · ' + snapshot.stale + ' stale, ' + snapshot.unavailable + ' unavailable'
         : ''
-    $('#details').textContent =
-      checked +
-      missing +
-      'Tiny Coworkers checks local Codex turns every 2 seconds, including standalone tasks and recorded subagents. Cloud-only ChatGPT agents are not visible. Turns without an update for 10 minutes are excluded. Names describe the thread. Agent updates are short, filtered sentences from this turn. When none are available, the timeline shows recognized actions. A branch can cover other work. Finished turns leave filtered local previews until you mark them read. Select a cat to send it for a walk.'
     return
   }
   const agent = agents().find((a) => a.id === selectedId)
@@ -336,8 +380,15 @@ function label(container, agent) {
     .filter(Boolean)
     .join('\n')
 }
-function nextLight() {
-  return lamp.options[(lamp.selectedIndex + 1) % lamp.options.length]
+const agentLights = new Map()
+function currentLight(desk) {
+  return agentLights.get(desk.agent?.id) ?? lamp.selectedOptions[0]
+}
+function nextLight(desk) {
+  return lamp.options[(currentLight(desk).index + 1) % lamp.options.length]
+}
+function drawDesk(desk) {
+  desk.sprite.draw(desk.entry ? null : desk.agent, frame, currentLight(desk).value)
 }
 function deskElement() {
   const el = document.createElement('div')
@@ -354,12 +405,15 @@ const desks = Array.from({ length: capacity }, (_, index) => {
   el.append(scene)
   const light = document.createElement('button')
   light.className = 'light-switch'
+  const desk = { el, sprite, scene, light, number: index + 1 }
   light.onclick = () => {
-    lamp.value = nextLight().value
-    applyLamp()
+    if (!desk.agent) return
+    agentLights.set(desk.agent.id, nextLight(desk))
+    syncLamp(desk)
+    drawDesk(desk)
   }
   $('section').append(el)
-  return { el, sprite, scene, light }
+  return desk
 })
 const departures = $('#departures')
 function arrivalDelay(seat, room, arrivals) {
@@ -373,7 +427,8 @@ function arrivalDelay(seat, room, arrivals) {
 }
 function walk(desk, agent, arrivals) {
   const entering = Boolean(arrivals)
-  if (reduced.matches || document.hidden || $('main').classList.contains('list')) return
+  if (!motion.checked || reduced.matches || document.hidden || $('main').classList.contains('list'))
+    return
   const { el, draw } = walker(agent.avatar)
   if (entering) desk.entry = el
   const seat = desk.el.getBoundingClientRect()
@@ -414,10 +469,8 @@ function walk(desk, agent, arrivals) {
   step(start)
 }
 function paintDesk(desk) {
-  if (!desk.entry && desk.agent && snapshot.sky?.altitude < 0) {
-    if (!desk.light.isConnected) desk.scene.append(desk.light)
-  } else desk.light.remove()
-  desk.sprite.draw(desk.entry ? null : desk.agent, frame)
+  syncLamp(desk)
+  drawDesk(desk)
 }
 function seat(desk, agent, arrivals) {
   const old = desk.agent
@@ -459,8 +512,7 @@ function showOverflow(overflow) {
     label(extraRows.get(agent.id), agent)
   }
 }
-let lastSky
-function updateSky(sky) {
+function updateClock(sky) {
   if (!sky) return
   const now = new Date(snapshot.now)
   const clock = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -482,27 +534,257 @@ function updateSky(sky) {
     sky.altitude +
     '° · ' +
     origin
-  const signature = [sky.phase, sky.progress, sky.altitude, lamp.value].join()
-  if (lastSky === signature) return
-  lastSky = signature
-  setLight(sky, lamp.value)
-  for (const desk of desks) {
-    paintDesk(desk)
-    desk.light.title = 'Switch all desks to ' + nextLight().text
+}
+
+const skies = [
+  { phase: 'day', progress: 55, altitude: 50 },
+  { phase: 'evening', progress: 66, altitude: 10 },
+  { phase: 'dusk', progress: 74, altitude: 1 },
+  { phase: 'night', progress: 90, altitude: -25 },
+]
+let position, target, automatic, animation, lampsOn
+function syncLamp(desk) {
+  if (!desk.entry && desk.agent && lampsOn) {
+    desk.light.title = 'Switch this light to ' + nextLight(desk).text
     desk.light.setAttribute(
       'aria-label',
-      'Change night light for all desks · ' + lamp.selectedOptions[0].text,
+      'Desk ' + desk.number + ' · ' + currentLight(desk).text + ' · ' + desk.light.title,
     )
+    if (!desk.light.isConnected) desk.scene.append(desk.light)
+  } else desk.light.remove()
+}
+function paintSky() {
+  const i = Math.floor(position)
+  const palette = (index) =>
+    !daylight.valueAsNumber && index === target ? automatic : skies[index]
+  lampsOn = setLight(palette(i), palette(i + 1), position - i)
+  for (const desk of desks) {
+    drawDesk(desk)
+    syncLamp(desk)
   }
   decorate()
+}
+
+function selectSky(animate) {
+  const value = daylight.valueAsNumber
+  const manual = ((value - firstManual) * 3) / (100 - firstManual)
+  const mode = !value ? 'Automatic' : manual < 1 ? 'Light' : manual < 2.5 ? 'Sunset' : 'Dark'
+  daylight.setAttribute('aria-valuetext', mode)
+  $('#sky-mode').textContent = mode
+  if (!value && !automatic) {
+    cancelAnimationFrame(animation)
+    animation = undefined
+    return
+  }
+  target = value
+    ? manual
+    : automatic.altitude < 0
+      ? 3
+      : { day: 0, morning: 1, evening: 1, dusk: 2, dawn: 2 }[automatic.phase]
+  if (!animate || reduced.matches || position === undefined || position === target) {
+    cancelAnimationFrame(animation)
+    animation = undefined
+    position = target
+    paintSky()
+    return
+  }
+  if (animation) return
+  let previous = performance.now()
+  function step(now) {
+    const delta = target - position
+    const elapsed = Math.min(42, Math.max(0, now - previous))
+    previous = now
+    const distance = Math.min(0.004, Math.abs(delta) / 70) * elapsed
+    position = Math.abs(delta) < 0.008 ? target : position + Math.sign(delta) * distance
+    paintSky()
+    animation = position !== target ? requestAnimationFrame(step) : undefined
+  }
+  animation = requestAnimationFrame(step)
+}
+daylight.oninput = () => {
+  // Skip the width of the clock box with a single keyboard step.
+  if (daylight.valueAsNumber < firstManual) daylight.value = 0
+  remember('office.daylight', daylight.value)
+  selectSky(true)
+}
+daylight.onkeydown = (event) => {
+  if (!daylight.valueAsNumber && ['ArrowRight', 'ArrowUp'].includes(event.key)) {
+    event.preventDefault()
+    daylight.value = firstManual
+    daylight.oninput()
+  }
+}
+function updateSky(sky) {
+  updateClock(sky)
+  const changed =
+    sky &&
+    (sky.phase !== automatic?.phase ||
+      sky.progress !== automatic?.progress ||
+      sky.altitude !== automatic?.altitude)
+  if (sky) automatic = sky
+  if (position === undefined || (!daylight.valueAsNumber && changed && !animation)) selectSky(false)
 }
 lamp.onchange = applyLamp
 function applyLamp() {
   remember('office.lamp', lamp.value)
-  updateSky(snapshot?.sky)
+  if (position !== undefined) paintSky()
+}
+const included = (item) => !excluded.has(item.workspace)
+function visibleResults() {
+  const visible = results.filter(included)
+  if (!privacy.checked) return visible
+  return visible.map(({ id, avatar, outcome, at }) => ({
+    id,
+    avatar,
+    outcome,
+    at,
+    workspace: 'Private',
+    name: 'Private task',
+    summary: 'Result hidden in privacy mode.',
+  }))
+}
+function visibleOffice() {
+  if (!source) return
+  const seats = source.seats.map((item) => (item && included(item) ? item : null))
+  const overflow = source.overflow.filter(included)
+  // Use vacant seats for matching overflow agents before leaving anyone in the list.
+  for (let i = 0; i < seats.length && overflow.length; i++)
+    if (!seats[i]) seats[i] = overflow.shift()
+  function display(agent) {
+    if (!privacy.checked || !agent) return agent
+    const { id, avatar, at, role } = agent
+    return {
+      id,
+      avatar,
+      at,
+      role,
+      workspace: 'Private',
+      name: role + ' ' + id,
+      activity: 'Working',
+    }
+  }
+  return { ...source, seats: seats.map(display), overflow: overflow.map(display) }
+}
+let projectSignature
+function projectOptions() {
+  const options = $('#project-options')
+  const people = [...(source?.seats ?? []), ...(source?.overflow ?? []), ...results]
+  const names = privacy.checked
+    ? []
+    : [...new Set(people.map((item) => item?.workspace).filter(Boolean))].sort()
+  const signature = JSON.stringify([privacy.checked, names])
+  if (signature !== projectSignature) {
+    projectSignature = signature
+    options.replaceChildren()
+    if (!names.length)
+      options.textContent = privacy.checked
+        ? 'Project names are hidden in privacy mode.'
+        : 'Projects appear here when agents work or finish.'
+    for (const name of names) {
+      const label = document.createElement('label')
+      const input = document.createElement('input')
+      input.type = 'checkbox'
+      input.value = name
+      input.onchange = () => {
+        if (input.checked) excluded.delete(name)
+        else excluded.add(name)
+        applyFilters()
+      }
+      label.append(input, name)
+      options.append(label)
+    }
+  }
+  for (const input of options.querySelectorAll('input')) input.checked = !excluded.has(input.value)
+  $('#filter-status').textContent = excluded.size ? excluded.size + ' hidden' : 'All'
+  $('#show-all').hidden = !excluded.size
+  $('#settings').classList.toggle('filtered', !!excluded.size)
+  const settingsLabel = excluded.size ? 'Office settings · Project filters on' : 'Office settings'
+  $('#settings').title = settingsLabel
+  $('#settings').setAttribute('aria-label', settingsLabel)
+  const subtitle = excluded.size ? 'Projects filtered' : 'Local Codex only'
+  $('.subtitle').textContent = privacy.checked ? 'Privacy mode' : subtitle
+}
+function refreshPreferences() {
+  if (report.open) report.close()
+  cards.clear()
+  reports.replaceChildren()
+  snapshot = visibleOffice()
+  render()
+}
+function applyFilters() {
+  // Numbered aliases can refer to a different project after a service restart.
+  remember(
+    'office.excluded',
+    JSON.stringify([...excluded].filter((name) => !/^Project \d+$/.test(name))),
+  )
+  refreshPreferences()
+}
+$('#show-all').onclick = () => {
+  excluded.clear()
+  applyFilters()
+}
+privacy.onchange = () => {
+  remember('office.privacy', String(privacy.checked))
+  refreshPreferences()
+}
+defaultView.onchange = () => {
+  remember('office.view', defaultView.value)
+  setView(defaultView.value)
+}
+autoFinished.onchange = () => {
+  remember('office.finished.auto', String(autoFinished.checked))
+  setCollapsed(!autoFinished.checked)
+}
+motion.onchange = () => {
+  remember('office.motion', String(motion.checked))
+  if (!motion.checked) departures.replaceChildren()
+}
+function resetPrompt(show) {
+  $('#reset-warning').hidden = !show
+  $('#reset-settings').hidden = show
+}
+function resetSettings() {
+  resetPrompt(false)
+  privacy.checked = false
+  autoFinished.checked = motion.checked = true
+  defaultView.value = 'floor'
+  lamp.value = 'halo'
+  daylight.value = 0
+  agentLights.clear()
+  excluded.clear()
+  $('#projects').open = false
+  remember('office.privacy', 'false')
+  defaultView.onchange()
+  autoFinished.onchange()
+  motion.onchange()
+  daylight.oninput()
+  applyLamp()
+  applyFilters()
+  $('#settings-status').textContent = 'Defaults restored'
+  $('#reset-settings').focus()
+}
+$('#reset-settings').onclick = () => {
+  if (!privacy.checked) return resetSettings()
+  resetPrompt(true)
+  $('#cancel-reset').focus()
+}
+$('#confirm-reset').onclick = resetSettings
+$('#cancel-reset').onclick = () => {
+  resetPrompt(false)
+  $('#reset-settings').focus()
+}
+$('#sky-panel').ontoggle = $('#sky-panel').onchange = (event) => {
+  if (event.newState === 'open') $('#sky-panel').scrollTop = 0
+  resetPrompt(false)
+  $('#settings-status').textContent = ''
 }
 function render(previous) {
+  projectOptions()
   if (!snapshot) departures.replaceChildren()
+  if (snapshot && agentLights.size) {
+    const present = new Set(agents().map((agent) => agent.id))
+    for (const id of agentLights.keys()) if (!present.has(id)) agentLights.delete(id)
+  }
   updateSky(snapshot?.sky)
   if (!snapshot) {
     $('#local-time').textContent = ''
@@ -518,21 +800,23 @@ function render(previous) {
   const changes = desks.map((desk, i) => seat(desk, snapshot?.seats[i], arrivals[i] && aisle))
   if (changes.includes(true)) decorate()
   showOverflow(snapshot?.overflow ?? [])
-  if (snapshot) renderUpdates(snapshot.updates ?? [])
+  renderUpdates(visibleResults())
   const uncertain = snapshot && snapshot.stale + snapshot.unavailable
   const active = agents().length
   const count = snapshot && (active || !uncertain) ? String(active) : '–'
   if ($('#count').textContent !== count) $('#count').textContent = count
   const status = !snapshot ? 'Offline' : uncertain ? 'Partial' : 'Live'
   $('#live span').textContent = status
-  $('#live').setAttribute('aria-label', status + ' · View coverage and lighting')
+  $('#live').setAttribute('aria-label', status + ' · View activity coverage')
   $('header').classList.toggle('warning', status !== 'Live')
   $('#empty').hidden = active > 0
   $('#empty').textContent = !snapshot
     ? 'Status unavailable'
     : uncertain
       ? 'No confirmed activity'
-      : 'No one is working right now'
+      : excluded.size
+        ? 'No active agents in the selected projects'
+        : 'No one is working right now'
 }
 function validAgent(agent) {
   return (
@@ -550,7 +834,6 @@ function validAgent(agent) {
 async function poll() {
   if (pending) return
   pending = true
-  const previous = snapshot
   const epoch = lastAcknowledged
   try {
     const response = await fetch('/status', { signal: AbortSignal.timeout(4000) })
@@ -570,24 +853,35 @@ async function poll() {
       !Number.isInteger(data.unavailable)
     )
       throw new Error()
-    if (epoch !== lastAcknowledged) data.updates = unread
-    snapshot = data
+    const { updates: incoming = [], ...office } = data
+    if (epoch === lastAcknowledged) {
+      if (lastCheck && autoFinished.checked && collapsed) {
+        const known = new Set(results.map((item) => item.id))
+        if (incoming.some((item) => included(item) && !known.has(item.id))) setCollapsed(false)
+      }
+      results = incoming
+    }
+    source = office
     lastCheck = data.now
   } catch {
-    snapshot = undefined
+    source = undefined
   }
   pending = false
+  const previous = snapshot
+  snapshot = visibleOffice()
   render(previous)
 }
-for (const id of ['floor', 'list']) {
-  $('#' + id).onclick = () => {
-    if (id === 'list') departures.replaceChildren()
-    $('main').classList.toggle('list', id === 'list')
-    for (const button of document.querySelectorAll('.switch button'))
-      button.setAttribute('aria-pressed', button.id === id)
-    if (id === 'floor') decorate()
-  }
+function setView(id) {
+  if (id === 'list') departures.replaceChildren()
+  $('main').classList.toggle('list', id === 'list')
+  for (const button of document.querySelectorAll('.switch button'))
+    button.setAttribute('aria-pressed', button.id === id)
+  if (id === 'floor') decorate()
 }
+for (const id of ['floor', 'list']) {
+  $('#' + id).onclick = () => setView(id)
+}
+setView(defaultView.value)
 $('#extra').onclick = () => {
   $('#list').click()
   $('#overflow button')?.focus()
@@ -595,11 +889,12 @@ $('#extra').onclick = () => {
 setInterval(() => {
   if (reduced.matches || document.hidden || $('main').classList.contains('list')) return
   frame++
-  for (const desk of desks) if (desk.agent && !desk.entry) desk.sprite.draw(desk.agent, frame)
+  for (const desk of desks) if (desk.agent) drawDesk(desk)
 }, 240)
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return
   if (snapshot && Date.now() - lastCheck > 10000) {
+    source = undefined
     snapshot = undefined
     render()
   }

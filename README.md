@@ -45,13 +45,25 @@ The choices apply to this run. To reuse them without prompts, run `npm run setup
 
 | Where to look | What you'll find |
 | --- | --- |
-| **Desks** | Each active turn gets a coworker. Cards show the latest action. Select a coworker to see up to 20 recognized actions from the current turn, newest first, with local times when available. The history clears when the coworker leaves. Details also include the project, branch and parent thread when available. |
+| **Desks** | Each active turn gets a coworker. Cards show the latest action. Select a coworker to see up to 20 recognized actions from the current turn, newest first, with local times when available. The desk clears when the coworker leaves. Details also include the project, branch and parent thread when available. |
 | **List** | See everyone at once, including agents waiting for one of the twelve desks. |
-| **Finished** | Read short results from completed or failed turns. Close the panel to keep them unread, or mark them as read across local tabs. |
-| **Live** | Check sync status and choose amber, mint or violet desk lights. After sunset, click a floating light to cycle through the colors. |
+| **Finished** | Select a standing coworker for a short result and the filtered activity history for that completed or failed turn. Close the panel to keep them unread, or mark them as read across local tabs. |
+| **Live** | Check sync status, coverage and local sunlight. |
+| **Settings** | Adjust the lighting, choose a default night light or change display preferences. After sunset, select a floating light to change it for one coworker. |
 | **Cats** | Click a cat or focus it and press Enter or Space to send it for a walk. The office respects reduced motion settings. |
 
 The light outside follows your time zone. Tiny Coworkers estimates the sun's position using the local zone table and [NOAA's solar equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF). It falls back to your UTC offset without requesting location access.
+
+## Settings
+
+Open the gear to adjust preferences for this browser and address.
+
+- **Privacy mode** hides task and project names, nicknames, tickets, branches, activity and result text on screen. The local service still sends data to the browser. Check each open tab before screen sharing.
+- **Default view** switches to Office or List and remembers it for future visits. The header buttons switch views temporarily.
+- **Finished sidebar** opens automatically for new visible results. Turn it off to open Finished manually.
+- **Agent animations** controls entrances and departures. The system reduced motion preference takes priority.
+- **Project filters** lists active and unread projects. The count, desks, list and Finished results follow the selection. New projects appear by default. The browser saves names you exclude, except temporary numbered projects. Projects sharing a display name share a filter.
+- **Reset to defaults** restores all projects, Office view, automatic lighting, Amber halo, automatic sidebar opening and agent animations. It asks before switching off privacy mode. Unread results stay unread.
 
 ## Privacy
 
@@ -59,7 +71,7 @@ The light outside follows your time zone. Tiny Coworkers estimates the sun's pos
 
 - The server opens Codex databases read-only. The timeline selects short English sentences from agent progress updates with a restricted technical vocabulary. It shows up to 20 entries from the latest 60 supported items in the current turn. Without suitable updates it shows recognized actions based on bounded command prefixes and file metadata. Entries show a short title and how long ago the activity happened. Hover over the elapsed time to see the full local date and time. New arrivals walk in and sit down. “Started working” appears until the first recognized activity. Raw commands, tool arguments and session IDs stay out of the browser response.
 - For reports, a local filter examines up to 6,000 characters of a final answer. It keeps selected technical statements, test counts and review details. No external model or analytics service receives your data.
-- Unread previews and display metadata live in `work/office-updates.json`, which Git ignores. Marking reports as read removes them from the queue and leaves Codex history untouched.
+- Unread previews, filtered activity histories and display metadata live in `work/office-updates.json`, which Git ignores. Marking reports as read removes them from the queue and leaves Codex history untouched.
 - Filters can miss sensitive text. Check project names, titles, branches and reports before sharing a screenshot or screen recording.
 
 ## Compatibility

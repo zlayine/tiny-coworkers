@@ -319,13 +319,19 @@ const lamps = {
   prism: ['#9556ff', '#ed9fff', '#fff1fe'],
 }
 let sky = { phase: 'day', progress: 50, altitude: 45 }
-let lamp = 'halo'
-export function setLight(next, style) {
-  sky = next
-  lamp = style
+let nextSky,
+  blend = 0,
+  lampPower = 0
+export function setLight(from, to = from, mix = 0) {
+  sky = from
+  nextSky = to
+  blend = mix
+  const darkness = (from.altitude < 0 ? 1 - mix : 0) + (to.altitude < 0 ? mix : 0)
+  lampPower = Math.max(0, darkness * 2 - 1)
   const root = document.documentElement
-  root.dataset.phase = sky.phase
-  root.classList.toggle('after-sunset', sky.altitude < 0)
+  root.dataset.phase = mix < 0.5 ? from.phase : to.phase
+  root.classList.toggle('after-sunset', darkness > 0)
+  return lampPower > 0
 }
 function glow(x, y, r, color) {
   const light = ctx.createRadialGradient(x, y, 0, x, y, r)
@@ -333,7 +339,7 @@ function glow(x, y, r, color) {
   light.addColorStop(1, color.slice(0, 7) + '00')
   rect(x - r, y - r, r * 2, r * 2, light)
 }
-function floatingLight(frame) {
+function floatingLight(frame, lamp) {
   const [edge, lit, white] = lamps[lamp]
   const y = 8 + Math.round(Math.sin(frame * 0.4))
   const radius = lamp === 'prism' ? 4 : lamp === 'beam' ? 17 : 12
@@ -392,21 +398,21 @@ function floatingLight(frame) {
 }
 
 export function station(i) {
-  const el = canvas(110, 64)
+  // The top 18 pixels belong to the light, even when it is off.
+  const el = canvas(110, 82)
   return {
     el,
-    draw(agent, frame) {
+    draw(agent, frame, lamp = 'halo') {
       const active = Boolean(agent)
       ctx = el.getContext('2d')
-      const night = sky.altitude < 0
-      const height = night ? 82 : 64
-      if (el.height !== height) el.height = height
-      ctx.clearRect(0, 0, 110, height)
+      ctx.clearRect(0, 0, el.width, el.height)
       ctx.save()
-      if (night) {
-        if (active) floatingLight(frame + agent.avatar * 2)
-        ctx.translate(0, 18)
+      if (lampPower && active) {
+        ctx.globalAlpha = lampPower
+        floatingLight(frame + agent.avatar * 2, lamp)
+        ctx.globalAlpha = 1
       }
+      ctx.translate(0, 18)
       round(5, 53, 96, 9, '#9e4c373d', 4)
       round(12, 56, 83, 5, '#9e4c3730', 2)
       chair(active, i)
@@ -414,7 +420,8 @@ export function station(i) {
       if (active) person(agent.avatar, pose)
       desk(i, active, frame)
       if (active) typing(agent.avatar, pose)
-      if (night && active) {
+      if (lampPower && active) {
+        ctx.globalAlpha = lampPower
         ctx.globalCompositeOperation = 'screen'
         glow(35, 0, 29, lamps[lamp][1] + '6a')
         glow(67, 24, 24, '#55eaff40')
@@ -778,7 +785,7 @@ function arrangeCats(section, w) {
     place(pets[i], { x, end, y, scale, drop: h * 0.25 })
   }
 }
-function landscape(cat) {
+function landscape(cat, sky) {
   const dark = sky.phase === 'night'
   const low = sky.phase === 'dawn' || sky.phase === 'dusk'
   const warm = sky.phase === 'morning' || sky.phase === 'evening'
@@ -841,7 +848,7 @@ function landscape(cat) {
   }
 }
 
-function windowFrame(cat) {
+function windowFrame(cat, sky) {
   rect(1, 3, 110, 50, '#70aaa1')
   box(0, 0, 110, 48, '#f2b175', walnut)
   box(2, 2, 106, 44, '#fff0bf', walnut)
@@ -849,7 +856,7 @@ function windowFrame(cat) {
   ctx.beginPath()
   ctx.rect(4, 4, 102, 40)
   ctx.clip()
-  landscape(cat)
+  landscape(cat, sky)
   ctx.restore()
   for (const x of [12, 22, 60, 90]) {
     for (let y = 5; y < 30; y++)
@@ -936,7 +943,7 @@ function picture() {
   rect(45, 5, 2, 26, cream)
   rect(5, 28, 40, 3, '#69bbb3')
 }
-function wall(w) {
+function wall(w, sky) {
   const el = canvas(w, 68)
   rect(0, 0, w, 68, '#a6dbca')
   for (let j = 0; j < w; j += 9) {
@@ -959,8 +966,8 @@ function wall(w) {
   at(center - 15, 8, clock)
   if (w >= 270) {
     const offset = w > 520 ? Math.floor(w * 0.29) : Math.floor(w * 0.27)
-    at(center - offset - 55, 4, () => windowFrame(false))
-    at(center + offset - 55, 4, () => windowFrame(true))
+    at(center - offset - 55, 4, () => windowFrame(false, sky))
+    at(center + offset - 55, 4, () => windowFrame(true, sky))
     if (w >= 520) {
       at(12, 1, bookshelf)
       at(w - 66, 1, bookshelf)
@@ -977,8 +984,8 @@ function wall(w) {
       }
     }
   } else {
-    at(center - 144, 4, () => windowFrame(false))
-    at(center + 34, 4, () => windowFrame(true))
+    at(center - 144, 4, () => windowFrame(false, sky))
+    at(center + 34, 4, () => windowFrame(true, sky))
   }
   if (sky.phase !== 'day') {
     ctx.save()
@@ -998,7 +1005,7 @@ function wall(w) {
   }
   return el
 }
-function floor(w, h) {
+function floor(w, h, sky) {
   const el = canvas(w, h)
   let seed = 3
   const random = (n) => {
@@ -1033,16 +1040,48 @@ function floor(w, h) {
   }
   return el
 }
+// Keep the neighboring palettes while scrubbing.
+const frames = new Map()
+function scenery(w, width, height, sky) {
+  const rows = Math.ceil(height / 128) * 128
+  const key = [
+    w,
+    width,
+    rows,
+    sky.phase,
+    sky.progress,
+    sky.altitude,
+    Math.floor(Date.now() / 60000),
+  ].join()
+  if (!frames.has(key)) {
+    if (frames.size >= 4) frames.delete(frames.keys().next().value)
+    frames.set(key, [wall(w, sky), floor(width, rows, sky)])
+  }
+  return frames.get(key)
+}
 export function decorate() {
   const backdrop = document.getElementById('wall')
-  const w = Math.max(200, Math.round((backdrop.clientWidth * 68) / backdrop.clientHeight))
   if (!backdrop.clientHeight) return
-  const planks = floor(
-    Math.round(backdrop.clientWidth / 2),
-    Math.ceil(document.querySelector('section').clientHeight / 2),
-  )
-  arrangeCats(document.querySelector('section'), w)
-  backdrop.replaceChildren(wall(w), planks)
+  const w = Math.max(200, Math.round((backdrop.clientWidth * 68) / backdrop.clientHeight))
+  const section = document.querySelector('section')
+  const width = Math.round(backdrop.clientWidth / 2)
+  const height = Math.ceil(section.clientHeight / 2)
+  const base = scenery(w, width, height, sky)
+  const next = blend && scenery(w, width, height, nextSky)
+  if (!backdrop.childElementCount) backdrop.append(canvas(w, 68), canvas(width, height))
+  for (const [i, el] of [...backdrop.children].entries()) {
+    const h = i ? height : 68
+    if (el.width !== base[i].width) el.width = base[i].width
+    if (el.height !== h) el.height = h
+    const target = el.getContext('2d')
+    target.drawImage(base[i], 0, 0)
+    if (blend) {
+      target.globalAlpha = blend
+      target.drawImage(next[i], 0, 0)
+      target.globalAlpha = 1
+    }
+  }
+  arrangeCats(section, w)
 }
 
 // Same hair, glasses, headphones and shirt as the seated worker.
