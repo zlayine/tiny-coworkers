@@ -22,6 +22,36 @@ function pixelDisc(x, y, r, c) {
     rect(x - dx, y + j, dx * 2 + 1, 1, c)
   }
 }
+function moon(x, y, r) {
+  // Crater positions and sizes are relative to the disc at every pixel scale.
+  const craters = [
+    [-0.4, -0.27, 0.24],
+    [-0.18, -0.45, 0.12],
+    [-0.55, 0.1, 0.09],
+    [0.38, 0.23, 0.17],
+    [0.51, -0.36, 0.09],
+    [-0.15, 0.57, 0.13],
+  ]
+  for (let j = -r; j <= r; j++) {
+    for (let i = -r; i <= r; i++) {
+      const distance = Math.hypot(i, j)
+      if (distance > r + 0.45) continue
+      const u = i / r,
+        v = j / r
+      const shade = Math.hypot(u + 0.16, v + 0.2)
+      let color =
+        shade > 1.14 ? '#afa9e4' : shade > 1 ? '#d4ceef' : shade > 0.9 ? '#eee5f4' : '#fff9dd'
+      if (distance > r - 0.6 && shade < 1) color = '#fffff6'
+      for (const [cx, cy, size] of craters) {
+        const a = (u - cx) / size,
+          b = (v - cy) / size
+        if (a * a + b * b > 1) continue
+        color = a + b < -0.55 ? '#b6afd7' : a + b > 0.72 ? '#fffef2' : '#dcd4e6'
+      }
+      rect(x + i, y + j, 1, 1, color)
+    }
+  }
+}
 function star(x, y, r, c) {
   rect(x - r, y, 2 * r + 1, 1, c)
   rect(x, y - r, 1, 2 * r + 1, c)
@@ -100,8 +130,8 @@ function skyline(night, sill, rand) {
   const color = night ? ['#151338', '#363776', '#9962a2'] : ['#62c5ed', '#9be1f6', '#ffedd0']
   color.forEach((c, i) => sky.addColorStop(i / 2, c))
   rect(0, 0, w, sill, sky)
-  const orbX = w * (night ? 0.87 : 0.13),
-    orbY = sill * (compact ? 0.21 : 0.34)
+  const orbX = w * (night ? (compact ? 0.85 : 0.87) : 0.13),
+    orbY = compact ? Math.max(night ? 34 : 0, sill * 0.21) : sill * 0.34
   const radius = Math.round(Math.min(w * 0.048, sill * 0.115))
   const glow = ctx.createRadialGradient(orbX, orbY, 0, orbX, orbY, radius * 3.8)
   glow.addColorStop(0, night ? '#c1afff77' : '#ffff84ee')
@@ -114,10 +144,11 @@ function skyline(night, sill, rand) {
       if (Math.hypot(x - orbX, y - orbY) > radius * 1.3)
         star(x, y, i % 11 === 0 ? 2 : 0, i % 2 ? '#bab2f8' : '#fff6c6')
     }
+    moon(orbX, orbY, radius + 1)
+  } else {
+    pixelDisc(orbX, orbY, radius + 2, '#ffdb83')
+    pixelDisc(orbX, orbY, radius, '#ffffce')
   }
-  pixelDisc(orbX, orbY, radius + 2, night ? '#b0aaf0' : '#ffdb83')
-  pixelDisc(orbX, orbY, radius, night ? '#fff6ca' : '#ffffce')
-  if (night) pixelDisc(orbX + radius * 0.5, orbY - radius * 0.38, radius, '#373878')
   for (let i = 0; i < 12; i++) {
     const x = rand(w + 60) - 60,
       y = sill * 0.45 + rand(sill * 0.44)
