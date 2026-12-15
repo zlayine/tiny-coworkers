@@ -231,7 +231,6 @@ canvas {
   background: white;
 }
 .meta {
-  justify-content: space-between;
   margin-bottom: 4px;
 }
 strong,
@@ -250,7 +249,6 @@ strong,
   height: 8px;
 }
 .label b {
-  font-size: clamp(14px, 1.2vw, 17px);
   letter-spacing: -0.3px;
 }
 .desk:not([data-state]) {
@@ -267,8 +265,7 @@ main:not(.list) #empty,
 .list .desk:not([data-state]),
 .full,
 .list .station,
-.list #wall,
-.list .label b {
+.list #wall {
   display: none;
 }
 .list {
@@ -286,18 +283,26 @@ main:not(.list) #empty,
 }
 .list .label {
   width: 100%;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(182px, 25%) 1fr;
   align-items: center;
-  gap: 30px;
-  padding: 16px;
+  gap: 5px 26px;
+  padding: 16px 38px 16px 16px;
 }
 .list .meta {
-  min-width: 190px;
   margin: 0;
+  flex-wrap: wrap;
 }
-.list .full {
-  display: block;
-  font-weight: 600;
+.list .meta :is(strong, .project, .ticket) {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.list .label b {
+  font-size: 16px;
+  font-weight: 750;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 dialog {
   width: min(92%, 460px);
@@ -409,10 +414,8 @@ dialog a {
     gap: 5px;
   }
   .list .label {
-    display: block;
-  }
-  .list .meta {
-    margin-bottom: 8px;
+    grid-template-columns: 1fr;
+    padding: 14px 30px 14px 14px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -485,13 +488,76 @@ main {
   scroll-margin-top: calc(var(--bar) + 18px);
 }
 .label strong,
-.label b {
+.project,
+.ticket {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.label b {
-  display: block;
+.meta strong:empty,
+.ticket:empty {
+  display: none;
+}
+.meta strong {
+  flex-shrink: 0;
+  max-width: 45%;
+}
+.meta {
+  gap: 6px;
+  min-width: 0;
+  color: #674c43;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 18px;
+}
+.project {
+  position: relative;
+  padding-left: 18px;
+}
+.project::before {
+  position: absolute;
+  left: 0;
+  top: 4px;
+  content: '';
+  width: 13px;
+  height: 10px;
+  background: currentColor;
+  clip-path: polygon(0 0, 40% 0, 55% 20%, 100% 20%, 100% 100%, 0 100%);
+}
+.ticket:not(:empty) {
+  margin-left: auto;
+  max-width: 55%;
+  border-radius: 4px;
+  padding: 2px 4px;
+  font:
+    bold 11px/1.2 Menlo,
+    monospace;
+  background: #88552c1c;
+}
+.list .label::after,
+main:not(.list) .progress::after,
+.speech::after {
+  content: '';
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+  right: 14px;
+  bottom: calc(50% - 4px);
+  color: var(--green);
+}
+main:not(.list) .progress::after {
+  right: 3px;
+}
+.speech::after {
+  top: 13px;
+  bottom: auto;
+  color: inherit;
+}
+.who {
+  padding-right: 18px;
 }
 .state {
   flex-shrink: 0;
@@ -535,8 +601,8 @@ main {
   z-index: 1;
 }
 :root {
-  --card: 98px;
-  --row: clamp(190px, calc((100svh - var(--bar) - var(--wall) - 24px) / 3), 310px);
+  --card: 110px;
+  --row: clamp(218px, calc((100svh - var(--bar) - var(--wall) - 24px) / 3), 310px);
 }
 .station {
   position: relative;
@@ -546,29 +612,38 @@ main {
   padding-bottom: calc(var(--card) + 3px);
 }
 main:not(.list) .label {
+  padding-block: 6px;
   height: var(--card);
   width: min(100%, 274px);
   display: flex;
   flex-direction: column;
   align-items: stretch;
 }
-.meta {
-  gap: 6px;
-}
 main:not(.list) .label b {
+  font-size: clamp(14px, 1.15vw, 16px);
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
   white-space: normal;
-  line-height: 1.17;
+  line-height: 1.15;
   overflow-wrap: anywhere;
+}
+main:not(.list) .progress {
+  margin-top: auto;
+  display: flex;
+  gap: 8px;
+  position: relative;
+  align-items: center;
+  padding-right: 15px;
+  line-height: 16px;
 }
 .recent {
   display: block;
   font-weight: 560;
   color: #725548;
   font-size: 12px;
-  margin-top: auto;
+  line-height: 16px;
   text-overflow: ellipsis;
   white-space: nowrap;
   overflow: hidden;
@@ -577,17 +652,13 @@ main:not(.list) .label b {
   display: none;
 }
 .list .full {
+  display: block;
   white-space: pre-line;
   overflow-wrap: anywhere;
   font-size: 14px;
   line-height: 1.45;
   color: #644c47;
   font-weight: 500;
-}
-.list .full::first-line {
-  font-size: 16px;
-  color: var(--ink);
-  font-weight: 750;
 }
 #details,
 dialog h2,
@@ -597,22 +668,14 @@ dialog h2,
 @media (max-width: 680px) {
   :root {
     --row: 206px;
-    --card: 102px;
+    --card: 106px;
   }
-  .label b {
-    font-size: 14px;
-  }
-  .recent {
+  .recent,
+  .meta {
     font-size: 11px;
   }
-  .list .meta {
-    min-width: 0;
-  }
-}
-@media (max-width: 390px) {
-  .label .state {
-    font-size: 0;
-    gap: 0;
+  .ticket:not(:empty) {
+    font-size: 10px;
   }
 }
 
@@ -1005,7 +1068,7 @@ dialog h2,
   }
 }
 .after-sunset {
-  --row: clamp(216px, calc((100svh - var(--bar) - var(--wall) - 24px) / 3), 330px);
+  --row: clamp(228px, calc((100svh - var(--bar) - var(--wall) - 24px) / 3), 330px);
 }
 /* Center the button on the floating light at (35, 8) in the 110 × 82 sprite. */
 .light-switch {
@@ -1064,7 +1127,12 @@ dialog h2,
 [data-phase='night'] .label:hover {
   background: #304357;
 }
-[data-phase='night'] .list .full::first-line,
+[data-phase='night'] .meta {
+  color: #ebdef8;
+}
+[data-phase='night'] .ticket {
+  background: #c1b5ff25;
+}
 [data-phase='night'] :is(#extra, #kicker) {
   color: #8efad9;
 }

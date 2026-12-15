@@ -197,11 +197,6 @@ function updateDetails() {
     .filter((line) => typeof line === 'string')
     .join('\n')
 }
-function heading(agent) {
-  return (
-    agent.nickname || agent.ticket || (agent.role === 'Subagent' ? 'Subagent' : agent.workspace)
-  )
-}
 function subject(agent) {
   if (agent.name === 'Task title unavailable' && agent.parentTitle)
     return 'Parent · ' + agent.parentTitle
@@ -231,20 +226,24 @@ function label(container, agent) {
   if (!button) {
     button = document.createElement('button')
     button.className = 'label'
-    button.innerHTML =
-      '<span class="meta"><strong></strong><span class="state"><i></i>Working</span></span><b></b><span class="recent"></span><span class="full"></span>'
+    button.innerHTML = `
+      <span class="meta"><strong></strong> <span class="project"></span> <span class="ticket"></span></span>
+      <b></b>
+      <span class="progress"><span class="state"><i></i>Working</span><span class="recent"></span></span>
+      <span class="full"></span>`
     container.append(button)
   }
   button.onclick = () => inspect(agent.id)
-  button.querySelector('strong').textContent = heading(agent)
+  button.querySelector('strong').textContent = agent.nickname ?? ''
+  button.querySelector('.project').textContent = agent.workspace
+  button.querySelector('.ticket').textContent = agent.ticket ?? ''
   button.querySelector('b').textContent = subject(agent)
   button.querySelector('.recent').textContent = recent(agent)
   button.querySelector('.full').textContent = [
-    agent.name,
-    [agent.role, agent.workspace, agent.nickname, agent.ticket]
-      .filter((v) => v && v !== heading(agent))
-      .join(' · '),
-    agent.parentTitle && 'Parent · ' + agent.parentTitle,
+    agent.role === 'Subagent' && !agent.nickname
+      ? 'Subagent name unavailable'
+      : agent.role !== 'Agent' && agent.role,
+    agent.parentTitle && agent.name !== 'Task title unavailable' && 'Parent · ' + agent.parentTitle,
     agent.branch && 'Branch · ' + agent.branch,
     'Latest · ' +
       (agent.activity ?? 'Activity unavailable') +
