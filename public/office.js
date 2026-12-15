@@ -188,10 +188,20 @@ const agents = () => (snapshot ? [...snapshot.seats.filter(Boolean), ...snapshot
 
 const historyList = $('#history')
 let displayedHistory
-function activityRow({ label, at }) {
+function activityRow({ label, at, update, action, tool, durationMs, exitCode }) {
   const row = document.createElement('li')
-  const action = document.createElement('span')
-  action.textContent = label
+  const description = document.createElement('span')
+  description.textContent = label
+  const info = update ? [action?.label, action?.tool] : [tool]
+  if (Number.isFinite(durationMs))
+    info.push(durationMs < 1000 ? durationMs + ' ms' : (durationMs / 1000).toFixed(1) + ' s')
+  if (Number.isInteger(exitCode)) info.push('Exit ' + exitCode)
+  const detail = info.filter(Boolean).join(' · ')
+  if (detail) {
+    const note = document.createElement('small')
+    note.textContent = detail
+    description.append(note)
+  }
   const time = document.createElement('time')
   const date = new Date(at)
   if (Number.isFinite(at) && Number.isFinite(date.getTime())) {
@@ -199,7 +209,10 @@ function activityRow({ label, at }) {
     time.title = date.toLocaleString()
     time.textContent = date.toLocaleTimeString()
   }
-  row.append(action, time)
+  if (update) {
+    row.className = 'update'
+    row.append(time, description)
+  } else row.append(description, time)
   return row
 }
 function showHistory(agent) {
@@ -210,9 +223,10 @@ function showHistory(agent) {
   if (signature === displayedHistory) return
   displayedHistory = signature
   $('#activity').hidden = false
+  $('#history-title').textContent = events[0]?.update ? 'Agent updates' : 'Activity history'
   $('#history-scope').textContent = events.length
     ? 'This turn · Newest first'
-    : 'No activity recorded yet'
+    : 'No progress update yet'
   historyList.hidden = !events.length
   historyList.replaceChildren(...events.map(activityRow))
 }
@@ -239,7 +253,7 @@ function updateDetails() {
     $('#details').textContent =
       checked +
       missing +
-      'Tiny Coworkers checks local Codex turns every 2 seconds, including standalone tasks and recorded subagents. Cloud-only ChatGPT agents are not visible. Turns without an update for 10 minutes are excluded. Names describe the thread. Recent actions come from activity types, without message text or commands. A branch can cover other work. Finished turns leave filtered local previews until you mark them read. Select a cat to send it for a walk.'
+      'Tiny Coworkers checks local Codex turns every 2 seconds, including standalone tasks and recorded subagents. Cloud-only ChatGPT agents are not visible. Turns without an update for 10 minutes are excluded. Names describe the thread. Agent updates are short, filtered sentences from this turn. When none are available, the timeline shows recognized actions. Exit codes refer to the whole command. A branch can cover other work. Finished turns leave filtered local previews until you mark them read. Select a cat to send it for a walk.'
     return
   }
   const agent = agents().find((a) => a.id === selectedId)
@@ -311,7 +325,7 @@ function label(container, agent) {
       : agent.role !== 'Agent' && agent.role,
     agent.parentTitle && agent.name !== 'Task title unavailable' && 'Parent · ' + agent.parentTitle,
     agent.branch && 'Branch · ' + agent.branch,
-    'Latest · ' +
+    (agent.activityHistory?.[0]?.update ? 'Update · ' : 'Latest · ') +
       (agent.activity ?? 'Activity unavailable') +
       (agent.activityAt ? ' · ' + new Date(agent.activityAt).toLocaleTimeString() : ''),
   ]

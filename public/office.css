@@ -484,6 +484,7 @@ main {
   margin: 0;
 }
 #history-scope,
+#history small,
 #history time {
   font-size: 12px;
   font-weight: 600;
@@ -502,10 +503,23 @@ main {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 42px;
+  min-height: 48px;
   padding: 6px 0 6px 22px;
   font-size: 14px;
   font-weight: 600;
+}
+#history li.update {
+  display: block;
+  line-height: 1.4;
+  padding-block: 10px;
+}
+#history li.update time {
+  display: block;
+  margin-bottom: 4px;
+}
+#history small {
+  display: block;
+  margin-top: 3px;
 }
 #history li::before {
   content: '';
@@ -517,14 +531,15 @@ main {
   background: color-mix(in srgb, var(--green) 32%, var(--paper));
 }
 #history li:first-child::before {
-  top: 50%;
+  top: 24px;
 }
 #history li:last-child::before {
-  bottom: 50%;
+  bottom: calc(100% - 24px);
 }
 #history li::after {
   content: '';
   position: absolute;
+  top: 19px;
   left: 0;
   width: 6px;
   height: 6px;

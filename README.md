@@ -57,7 +57,7 @@ The light outside follows your time zone. Tiny Coworkers estimates the sun's pos
 
 **Keep the dashboard local.** It binds to `127.0.0.1` and has no login. Other processes on your computer can read it. Avoid exposing it through a public proxy or tunnel.
 
-- The server opens Codex databases read-only. It uses activity types for status labels and keeps raw commands, tool arguments and session IDs out of the browser response.
+- The server opens Codex databases read-only. The timeline selects short English sentences from agent progress updates with a restricted technical vocabulary. It shows up to 20 entries from the latest 60 supported items in the current turn. Without suitable updates it shows recognized actions based on bounded command prefixes and file metadata. Exit codes apply to the whole command. Raw commands, tool arguments and session IDs stay out of the browser response.
 - For reports, a local filter examines up to 6,000 characters of a final answer. It keeps selected technical statements, test counts and review details. No external model or analytics service receives your data.
 - Unread previews and display metadata live in `work/office-updates.json`, which Git ignores. Marking reports as read removes them from the queue and leaves Codex history untouched.
 - Filters can miss sensitive text. Check project names, titles, branches and reports before sharing a screenshot or screen recording.
