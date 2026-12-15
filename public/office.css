@@ -41,8 +41,7 @@ header,
 .switch,
 .controls,
 #live,
-.meta,
-.state {
+.meta {
   display: flex;
   align-items: center;
 }
@@ -129,14 +128,10 @@ i {
 .controls {
   gap: 24px;
 }
-#live,
-.state {
+#live {
   gap: 8px;
   font-size: 14px;
   font-weight: 700;
-}
-#live,
-[data-state='working'] .state {
   color: var(--green);
 }
 .warning #live {
@@ -240,11 +235,8 @@ strong,
     monospace;
   color: #755346;
 }
-.state {
-  color: #705f56;
-  font-size: 13px;
-}
-.state i {
+.progress i {
+  flex: none;
   width: 8px;
   height: 8px;
 }
@@ -409,12 +401,8 @@ dialog a {
     min-height: 74px;
     line-height: 1.1;
   }
-  strong,
-  .state {
+  strong {
     font-size: 11px;
-  }
-  .state {
-    gap: 5px;
   }
   .list .label {
     grid-template-columns: 1fr;
@@ -466,6 +454,114 @@ main {
 }
 #details {
   white-space: pre-line;
+}
+#kicker {
+  padding-right: 28px;
+}
+#task[open]:has(#activity:not([hidden])) {
+  display: flex;
+  flex-direction: column;
+  padding: clamp(18px, 5vw, 28px);
+}
+#task:has(#activity:not([hidden])) #title {
+  margin: 12px 0;
+  line-height: 1.18;
+  font-size: clamp(20px, 5vw, 24px);
+}
+#details:empty {
+  display: none;
+}
+#activity:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin-top: 20px;
+  border-top: 2px solid color-mix(in srgb, currentColor 16%, transparent);
+  padding-top: 16px;
+}
+#history-title {
+  font-size: 17px;
+  margin: 0;
+}
+#history-scope,
+#history time {
+  font-size: 12px;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--ink) 76%, var(--paper));
+}
+#history {
+  margin: 12px 0 0;
+  padding: 0 6px;
+  list-style: none;
+  min-height: 42px;
+  max-height: min(35svh, 294px);
+  overflow-y: auto;
+}
+#history li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 6px 0 6px 22px;
+  font-size: 14px;
+  font-weight: 600;
+}
+#history li::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: color-mix(in srgb, var(--green) 32%, var(--paper));
+}
+#history li:first-child::before {
+  top: 50%;
+}
+#history li:last-child::before {
+  bottom: 50%;
+}
+#history li::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  width: 6px;
+  height: 6px;
+  border: 2px solid var(--green);
+  border-radius: 50%;
+  background: var(--paper);
+}
+#history li:first-child {
+  color: var(--green);
+  font-weight: 750;
+}
+#history li:first-child::after {
+  background: var(--green);
+  box-shadow: 0 0 0 4px #2dc38828;
+}
+#history time {
+  margin-left: auto;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-height: 520px) {
+  #task[open]:has(#activity:not([hidden])) {
+    padding: 16px;
+    width: min(92%, 600px);
+  }
+  #task:has(#activity:not([hidden])) #title {
+    margin: 6px 0;
+    font-size: 19px;
+  }
+  #activity:not([hidden]) {
+    margin-top: 10px;
+    padding-top: 8px;
+  }
+}
+#task:has(#activity:not([hidden])) #details {
+  margin: 0;
+  font-size: 14px;
 }
 #extra {
   color: #19654e;
@@ -562,9 +658,6 @@ main:not(.list) .progress::after {
 .who {
   padding-right: 18px;
 }
-.state {
-  flex-shrink: 0;
-}
 #pets {
   position: absolute;
   inset: 0;
@@ -651,11 +744,12 @@ main:not(.list) .progress {
   white-space: nowrap;
   overflow: hidden;
 }
-.list .recent {
+.list .progress {
   display: none;
 }
 .list .full {
   display: block;
+  grid-column: -2 / -1;
   white-space: pre-line;
   overflow-wrap: anywhere;
   font-size: 14px;

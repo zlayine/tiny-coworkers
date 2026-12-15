@@ -45,7 +45,7 @@ The choices apply to this run. To reuse them without prompts, run `npm run setup
 
 | Where to look | What you'll find |
 | --- | --- |
-| **Desks** | Each active turn gets a coworker. Select their card to see the latest action, project, branch and parent thread when available. |
+| **Desks** | Each active turn gets a coworker. Cards show the latest action. Select a coworker to see up to 20 recognized actions from the current turn, newest first, with local times when available. The history clears when the coworker leaves. Details also include the project, branch and parent thread when available. |
 | **List** | See everyone at once, including agents waiting for one of the twelve desks. |
 | **Finished** | Read short results from completed or failed turns. Close the panel to keep them unread, or mark them as read across local tabs. |
 | **Live** | Check sync status and choose amber, mint or violet desk lights. After sunset, click a floating light to cycle through the colors. |

@@ -186,8 +186,42 @@ let revision,
   pending = false
 const agents = () => (snapshot ? [...snapshot.seats.filter(Boolean), ...snapshot.overflow] : [])
 
+const historyList = $('#history')
+let displayedHistory
+function activityRow({ label, at }) {
+  const row = document.createElement('li')
+  const action = document.createElement('span')
+  action.textContent = label
+  const time = document.createElement('time')
+  const date = new Date(at)
+  if (Number.isFinite(at) && Number.isFinite(date.getTime())) {
+    time.dateTime = date.toISOString()
+    time.title = date.toLocaleString()
+    time.textContent = date.toLocaleTimeString()
+  }
+  row.append(action, time)
+  return row
+}
+function showHistory(agent) {
+  const events =
+    agent.activityHistory ??
+    (agent.activity ? [{ label: agent.activity, at: agent.activityAt }] : [])
+  const signature = JSON.stringify(events)
+  if (signature === displayedHistory) return
+  displayedHistory = signature
+  $('#activity').hidden = false
+  $('#history-scope').textContent = events.length
+    ? 'This turn · Newest first'
+    : 'No activity recorded yet'
+  historyList.hidden = !events.length
+  historyList.replaceChildren(...events.map(activityRow))
+}
 function clearDetails() {
   selectedId = undefined
+  displayedHistory = undefined
+  $('#activity').hidden = true
+  historyList.replaceChildren()
+  historyList.scrollTop = 0
   for (const selector of ['#kicker', '#title', '#details']) $(selector).textContent = ''
 }
 function updateDetails() {
@@ -223,12 +257,10 @@ function updateDetails() {
     agent.parentTitle && 'Parent thread · ' + agent.parentTitle,
     agent.ticket && 'Ticket · ' + agent.ticket,
     agent.branch && 'Branch · ' + agent.branch,
-    '',
-    'Latest activity · ' + (agent.activity || 'No action recorded yet'),
-    new Date(agent.activityAt || agent.at).toLocaleString(),
   ]
-    .filter((line) => typeof line === 'string')
+    .filter(Boolean)
     .join('\n')
+  showHistory(agent)
 }
 function subject(agent) {
   if (agent.name === 'Task title unavailable' && agent.parentTitle)
@@ -236,9 +268,10 @@ function subject(agent) {
   return agent.name
 }
 function recent(agent) {
+  if (agent.activity) return agent.activity
   if (agent.branch && /^(?:new voice chat|task title unavailable)$/i.test(agent.name))
     return 'Branch · ' + agent.branch.split('/').at(-1)
-  return agent.activity ?? 'Activity unavailable'
+  return 'Activity unavailable'
 }
 function inspect(id) {
   selectedId = id
@@ -262,7 +295,7 @@ function label(container, agent) {
     button.innerHTML = `
       <span class="meta"><strong></strong> <span class="project"></span> <span class="ticket"></span></span>
       <b></b>
-      <span class="progress"><span class="state"><i></i>Working</span><span class="recent"></span></span>
+      <span class="progress"><i></i><span class="recent"></span></span>
       <span class="full"></span>`
     container.append(button)
   }
