@@ -36,3 +36,25 @@ test('the landing page keeps runtime requirements out of the copy instructions',
   assert.doesNotMatch(html, /Node\.js/i)
   assert.match(html, />Paste into Codex or Claude</)
 })
+
+test('social previews use a public 1200 by 630 PNG without running the landing page', () => {
+  const html = readFileSync(new URL('./docs/index.html', root), 'utf8')
+  const tags = new Map(
+    Array.from(html.matchAll(/<meta (?:property|name)="([^"]+)" content="([^"]+)"/g),
+      ([, name, value]) => [name, value]),
+  )
+  assert.equal(tags.get('og:url'), 'https://tinycoworkers.pages.dev/')
+  assert.equal(tags.get('og:image'), new URL('social.png', tags.get('og:url')).href)
+  assert.equal(tags.get('twitter:card'), 'summary_large_image')
+  assert.equal(tags.get('twitter:image'), tags.get('og:image'))
+  for (const key of ['title', 'description', 'image:alt']) {
+    assert.ok(tags.get('og:' + key))
+    assert.equal(tags.get('twitter:' + key), tags.get('og:' + key))
+  }
+  const png = readFileSync(new URL('./docs/social.png', root))
+  assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
+  assert.equal(png.readUInt32BE(16), 1200)
+  assert.equal(png.readUInt32BE(20), 630)
+  assert.equal(tags.get('og:image:width'), '1200')
+  assert.equal(tags.get('og:image:height'), '630')
+})
