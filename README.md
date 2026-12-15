@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="public/office.svg" width="72" height="72" alt="">
+  <img src="src/public/office.svg" width="72" height="72" alt="">
 </p>
 
 <h1 align="center">Tiny Coworkers</h1>
@@ -11,6 +11,7 @@
 </p>
 
 <p align="center">
+  <a href="https://tinycoworkers.pages.dev/">Website</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#around-the-office">Around the office</a> ·
   <a href="#privacy">Privacy</a> ·
@@ -91,8 +92,15 @@ A report summarizes what the agent said. Check the original thread before relyin
 
 Run `npm test` with a supported Node.js version. The tests use synthetic data and temporary databases. Please use fictional tasks in issues, screenshots and pull requests, too.
 
-- [Activity tracking](status.mjs) finds local turns and [filters their labels](labels.mjs).
-- [Seating](seating.mjs) keeps coworkers at the same desk. [The inbox](updates.mjs) stores unread reports.
-- [Pixel art](public/art.js) draws the room, coworkers and cats on canvas. [The interface](public/office.js) connects them to live updates.
+### Project structure
+
+| Folder | Contents |
+| --- | --- |
+| [src/](src/) | Local server, setup, activity tracking, seating and finished reports |
+| [src/public/](src/public/) | Dashboard interface, office artwork and animations |
+| [tests/](tests/) | Automated tests for the dashboard, installer and landing page |
+| [docs/](docs/) | Public landing page and demo |
+| [skills/](skills/) | Codex installation instructions and skill metadata |
+| [valet/](valet/) | Optional local proxy for `office.localhost` |
 
 Independent community project. Released under the [MIT License](LICENSE).

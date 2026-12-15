@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { options } from './settings.mjs'
+import { options } from '../src/settings.mjs'
 
 test('setup accepts a single localhost label and requires explicit background consent', () => {
   assert.deepEqual(options('', ''), { name: 'office', background: false })
@@ -32,7 +32,7 @@ test('setup rejects arbitrary domains, ports and unsafe names', () => {
 })
 
 test('interactive setup asks only about the address until a valid name is supplied', () => {
-  const result = spawnSync(process.execPath, ['setup.mjs'], {
+  const result = spawnSync(process.execPath, ['src/setup.mjs'], {
     input: 'outside.example\n',
     encoding: 'utf8',
     timeout: 3000,
@@ -44,7 +44,7 @@ test('interactive setup asks only about the address until a valid name is suppli
 })
 
 test('interactive setup asks exactly twice and refuses an invalid answer before launch', () => {
-  const result = spawnSync(process.execPath, ['setup.mjs'], {
+  const result = spawnSync(process.execPath, ['src/setup.mjs'], {
     input: 'studio\nmaybe\n',
     encoding: 'utf8',
     timeout: 3000,
@@ -57,7 +57,7 @@ test('interactive setup asks exactly twice and refuses an invalid answer before 
 })
 
 test('the skill can supply both choices without another prompt', () => {
-  const result = spawnSync(process.execPath, ['setup.mjs', 'outside.example', 'no'], {
+  const result = spawnSync(process.execPath, ['src/setup.mjs', 'outside.example', 'no'], {
     encoding: 'utf8',
     timeout: 3000,
   })

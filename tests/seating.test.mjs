@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { office } from './seating.mjs'
+import { office } from '../src/seating.mjs'
 function fixture() {
   const allocate = office()
   return (...keys) =>

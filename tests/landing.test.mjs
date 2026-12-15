@@ -2,8 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 
+const root = new URL('../', import.meta.url)
+
 test('the Pages bundle stays separate from the private dashboard and works at a project subpath', () => {
-  const dir = new URL('./docs/', import.meta.url)
+  const dir = new URL('./docs/', root)
   const files = readdirSync(dir, { withFileTypes: true })
   assert.ok(
     files.every((file) => file.isFile() && /\.(html|js|png|svg|css|nojekyll|gif)$/.test(file.name)),
@@ -22,14 +24,14 @@ test('the Pages bundle stays separate from the private dashboard and works at a 
 })
 
 test('the install link points directly to the packaged Codex skill', () => {
-  const html = readFileSync(new URL('./docs/index.html', import.meta.url), 'utf8')
+  const html = readFileSync(new URL('./docs/index.html', root), 'utf8')
   const link = html.match(/<textarea\b[^>]*>([^<]*)<\/textarea>/)?.[1]
   const path = 'skills/tiny-coworkers/SKILL.md'
   assert.equal(link, 'https://raw.githubusercontent.com/zlayine/tiny-coworkers/main/' + path)
-  assert.ok(readFileSync(new URL(path, import.meta.url), 'utf8').startsWith('---\n'))
+  assert.ok(readFileSync(new URL(path, root), 'utf8').startsWith('---\n'))
 })
 
 test('the landing page shows the supported Node releases before copying', () => {
-  const html = readFileSync(new URL('./docs/index.html', import.meta.url), 'utf8')
+  const html = readFileSync(new URL('./docs/index.html', root), 'utf8')
   assert.match(html, /Node\.js 22\.15.*24\+/)
 })

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
-import { discover, localActivity } from './status.mjs'
+import { discover, localActivity } from '../src/status.mjs'
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -233,7 +233,7 @@ test('shows the work behind shell wrappers, with only a label and date for each 
       running: true,
     },
     { command: "/bin/zsh -lc 'git -C /Users/private diff --stat'" },
-    { command: 'node --test status.test.mjs | tail -10', durationMs: 1234, exitCode: 1 },
+    { command: 'node --test tests/status.test.mjs | tail -10', durationMs: 1234, exitCode: 1 },
     { command: 'pnpm run build', durationMs: 820, exitCode: 0 },
     { command: 'npx playwright test' },
     { command: 'rg -n secret .' },
@@ -293,7 +293,7 @@ test('distinguishes shell writes, reads, searches and scripts without guessing f
   const { activityHistory: events } = timeline(t, [
     { command: 'cat >> /Users/private/cart.test.ts <<EOF\nnpm run build\nEOF' },
     { command: "sed -i '' 's/old/new/' private" },
-    { command: 'cat ./public/office.js' },
+    { command: 'cat ./src/public/office.js' },
     { command: 'grep -r secret src' },
     { command: 'test -d public' },
     { command: 'node --version' },

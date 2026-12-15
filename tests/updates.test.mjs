@@ -4,8 +4,8 @@ import { DatabaseSync } from 'node:sqlite'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { preview, inbox, completions } from './updates.mjs'
-import { office } from './seating.mjs'
+import { preview, inbox, completions } from '../src/updates.mjs'
+import { office } from '../src/seating.mjs'
 
 const schema = `CREATE TABLE thread_turns(thread_id,turn_id,status,completed_at,final_agent_item_id);
  CREATE TABLE thread_items(thread_id,turn_id,item_id,item_type,item_json,rollout_ordinal,started_at_ms,completed_at_ms);`

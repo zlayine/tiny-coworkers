@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { route } from './routes.mjs'
+import { route } from '../src/routes.mjs'
 
 function get(url, headers = {}, method = 'GET') {
   return route({ url, method, headers: { host: '127.0.0.1:4182', ...headers } })
@@ -21,6 +21,9 @@ test('only same-site reads, fixed host and exact public resources are allowed', 
     '/sessions.local.json',
     '/.git/config',
     '/server.mjs',
+    '/src/server.mjs',
+    '/src/public/index.html',
+    '/tests/routes.test.mjs',
     '/tasks.js',
     '/public/tasks.js',
     '/seating.mjs',

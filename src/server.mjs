@@ -1,5 +1,5 @@
 import { route } from './routes.mjs'
-import { host, port, localhostName, backgroundFile, localAddress } from './settings.mjs'
+import { host, port, localhostName, workDirectory, backgroundFile, localAddress } from './settings.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { createServer } from 'node:http'
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
@@ -22,8 +22,8 @@ function collect(history, lookup, now, pending) {
   }
   return collectNew(history, lookup, now, pending)
 }
-mkdirSync(new URL('./work/', import.meta.url), { recursive: true, mode: 0o700 })
-const updates = inbox(fileURLToPath(new URL('./work/office-updates.json', import.meta.url)))
+mkdirSync(workDirectory, { recursive: true, mode: 0o700 })
+const updates = inbox(fileURLToPath(new URL('office-updates.json', workDirectory)))
 let current
 let unsaved = []
 function refresh() {
@@ -87,7 +87,7 @@ function announce(message) {
 // Keep one inbox writer per checkout even when 4182 is taken by another app.
 // The OS releases this SQLite lock automatically if the server exits or crashes.
 function claimOffice() {
-  const lock = new DatabaseSync(new URL('./work/instance.sqlite', import.meta.url))
+  const lock = new DatabaseSync(new URL('instance.sqlite', workDirectory))
   try {
     lock.exec('BEGIN IMMEDIATE')
     process.on('exit', () => lock.close())
@@ -95,7 +95,7 @@ function claimOffice() {
   } catch (error) {
     lock.close()
     if (error.errcode !== 5) throw error
-    const url = existsSync(backgroundFile) && local('./work/background').toString()
+    const url = existsSync(backgroundFile) && readFileSync(backgroundFile, 'utf8')
     announce('Tiny Coworkers is already running from this folder. ' + (url || 'Check its terminal for the URL.'))
     return false
   }

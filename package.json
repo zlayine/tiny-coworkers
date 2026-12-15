@@ -6,9 +6,9 @@
   "type": "module",
   "engines": { "node": "^22.15.0 || >=24" },
   "scripts": {
-    "start": "node server.mjs",
-    "setup": "node setup.mjs",
-    "stop": "node setup.mjs --stop",
+    "start": "node src/server.mjs",
+    "setup": "node src/setup.mjs",
+    "stop": "node src/setup.mjs --stop",
     "test": "node --test"
   }
 }

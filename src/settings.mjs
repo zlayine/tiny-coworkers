@@ -2,7 +2,8 @@ export const host = '127.0.0.1'
 export const port = 4182
 export const defaultName = 'office'
 export const localAddress = (name, boundPort = port) => name + '.localhost:' + boundPort
-export const backgroundFile = new URL('./work/background', import.meta.url)
+export const workDirectory = new URL('../work/', import.meta.url)
+export const backgroundFile = new URL('background', workDirectory)
 
 export function localhostName(input = '') {
   const name = (input.trim().toLowerCase() || defaultName).replace(/\.localhost$/, '')

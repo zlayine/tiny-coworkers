@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { coordinates, sunlight } from './solar.mjs'
+import { coordinates, sunlight } from '../src/solar.mjs'
 
 test('zone table coordinates handle both signed minute and second formats', () => {
   assert.deepEqual(coordinates('+5130-00007'), [51.5, -7 / 60])
