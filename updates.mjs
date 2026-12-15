@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync, renameSync } from 'node:fs'
-import { describe } from './labels.mjs'
+import { describe, recentActivity } from './labels.mjs'
 
 // Allow only short, self-contained technical result clauses. Never quote arbitrary prose.
 const vocabulary = new Set(
@@ -146,6 +146,7 @@ export function completions(started) {
       )
       .all(since)
     const getResult = finalAnswer(history)
+    const activity = recentActivity(history)
     const finished = []
     for (const row of rows) {
       const key = row.thread_id + '/' + row.turn_id
@@ -171,6 +172,7 @@ export function completions(started) {
         project,
         outcome: failed ? 'Failed' : 'Completed',
         summary: preview(result?.answer),
+        activityHistory: activity(row).activityHistory,
       })
     }
     for (const item of finished) seen.set(item.key, item.at)
@@ -196,16 +198,22 @@ export function inbox(file) {
     recover(history) {
       if (!items.length) return
       const turns = history.prepare(
-        "SELECT thread_id,turn_id,final_agent_item_id FROM thread_turns WHERE completed_at=? AND status='completed'",
+        'SELECT thread_id,turn_id,final_agent_item_id FROM thread_turns WHERE completed_at=? AND status=?',
       )
       const result = finalAnswer(history)
+      const activity = recentActivity(history)
       let changed = false
       for (const item of items) {
-        if (item.outcome !== 'Completed') continue
+        const failed = item.outcome === 'Failed'
         const turn = turns
-          .all(item.at / 1000)
+          .all(item.at / 1000, failed ? 'failed' : 'completed')
           .find((t) => reportId(t.thread_id + '/' + t.turn_id) === item.id)
         if (!turn) continue
+        if (!item.activityHistory) {
+          item.activityHistory = activity(turn).activityHistory
+          changed = true
+        }
+        if (failed) continue
         const summary = preview(
           result.get(turn.thread_id, turn.turn_id, turn.final_agent_item_id)?.answer,
         )
@@ -231,6 +239,7 @@ export function inbox(file) {
             summary,
             outcome,
             parentTitle,
+            activityHistory,
           }) => ({
             id: reportId(key),
             at,
@@ -242,6 +251,7 @@ export function inbox(file) {
             summary,
             outcome,
             parentTitle,
+            activityHistory,
           }),
         )
         .filter((item) => !items.some((previous) => previous.id === item.id))
