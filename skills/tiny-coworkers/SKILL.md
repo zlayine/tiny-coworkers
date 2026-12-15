@@ -1,21 +1,37 @@
 ---
 name: tiny-coworkers
-description: Set up or launch the Tiny Coworkers local Codex dashboard from its checkout. Choose a localhost name and whether the server keeps running after the terminal closes.
+description: Install Tiny Coworkers in Codex, start the local pixel office, or verify an existing dashboard. Use when the user asks to set up or launch Tiny Coworkers.
 ---
 
-# Tiny Coworkers setup
+# Tiny Coworkers
 
-Ask only these two questions together, skipping any the user already answered.
+Keep Codex data on this computer. Never upload sessions, database files, task names or reports. The dashboard listens on loopback and reads local Codex activity.
 
-1. What localhost name would you like? The default is `office`, which opens at `http://office.localhost:4182/`.
-2. Should Tiny Coworkers keep running in the background after you close the terminal? The default is no.
+## Install in Codex
 
-Wait for the answers. Accept a single label or that label followed by `.localhost`. Trim and lowercase it. The label must be 1–63 ASCII letters, digits or hyphens, starting and ending with a letter or digit. If an answer is invalid, clarify only that choice.
+1. Check `git --version`, `node --version` and `npm --version`. Use the Node.js version range in the checkout’s `package.json` under `engines.node`. Prefer an existing compatible runtime. If a prerequisite is missing, offer to install it and wait for permission before changing the system.
+2. Reuse a verified Tiny Coworkers checkout if available. Otherwise, from a persistent projects directory, run `git clone https://github.com/zlayine/tiny-coworkers.git` into an unused folder. Keep existing work intact. Verify the origin, the `tiny-coworkers` package name and the setup script. Review `setup.mjs`, `server.mjs` and the skill before running them. No dependency installation is needed.
+3. For a first install, copy the entire `skills/tiny-coworkers` folder from the checkout, including `agents/openai.yaml`, into the user's Codex skills directory. Use `$CODEX_HOME/skills` if configured, otherwise `~/.agents/skills`. Create the parent if needed. Check both that location and `~/.codex/skills` for an existing `tiny-coworkers` skill first. Never overwrite a skill or install a duplicate.
+4. Confirm that the installed folder contains `SKILL.md`. Check for `$tiny-coworkers` in Codex's skill list when available. If discovery needs a restart, tell the user and continue setup from this file now.
 
-Use the Tiny Coworkers checkout from the install step or current workspace. Verify its package name and setup script. An installed copy of the skill may live outside the checkout. If asked to install from scratch, clone `https://github.com/zlayine/tiny-coworkers.git` into an unused project directory. Keep any existing checkout intact.
+## Start the office
 
-Run from the repository root with Node.js 24. Use `npm run setup -- studio yes` for background mode or `npm run setup -- studio no` for foreground mode, replacing `studio` with the validated label. Pass both arguments so the terminal does not ask again. Use a terminal the user can control for foreground mode. If unavailable, provide the foreground command instead of starting a detached server.
+If Tiny Coworkers is already running, skip to verification with its existing URL. If another service owns port 4182, leave it running and report the conflict before attempting a launch. Never stop a process, change DNS, edit a hosts file or add a login item as part of installation.
 
-Confirm the page loads at the printed address. Use `http://127.0.0.1:4182/` if the browser cannot resolve the alias. Check the page title and indicator without copying task names or reports. If the indicator is Offline, distinguish a running web server from unavailable local Codex data. If port 4182 is occupied, leave the existing listener alone. Do not change DNS, proxies, login items or firewall settings. The name applies to this run.
+Ask both questions together, skipping choices already supplied. Wait for the answers.
 
-Share the local URL, checkout path, exact restart command and matching stop instruction. Use `npm stop` in this checkout for background mode or Ctrl+C in the running terminal for foreground mode. Background mode does not start at login.
+1. What localhost name would you like? The default `office` opens at `http://office.localhost:4182/`.
+2. Keep it running after you close the terminal? Recommend yes for continuous reports. The default is no.
+
+Accept a single label with an optional `.localhost` suffix. Trim it, lowercase it and remove the suffix. Require 1–63 ASCII letters, digits or internal hyphens. Clarify only invalid choices.
+
+From the checkout root, substitute the validated label for `office` and pass both choices to avoid a second prompt.
+
+- **Background** · With an explicit yes, run `npm run setup -- office yes`. Stop with `npm stop` in the same checkout. It won't restart at login.
+- **Foreground** · Run `npm run setup -- office no` in a terminal the user controls. Stop with Ctrl+C. If no such terminal is available, give the user that command.
+
+## Verify and hand off
+
+Open the printed URL. If the name fails, try `127.0.0.1` with the same port. Verify the Tiny Coworkers title and sync indicator without copying any activity. A working page can show Offline when Codex has no readable local history yet. Suggest starting a local Codex task and rechecking the indicator. If it stays Offline, check the compatibility section in the checkout’s README.
+
+Report the verified URL, sync status, checkout and skill locations, and the exact stop and restart commands. Keep future starts in the same checkout so unread reports stay available.

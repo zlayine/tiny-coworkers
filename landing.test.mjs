@@ -20,3 +20,11 @@ test('the Pages bundle stays separate from the private dashboard and works at a 
     )
   }
 })
+
+test('the install link points directly to the packaged Codex skill', () => {
+  const html = readFileSync(new URL('./docs/index.html', import.meta.url), 'utf8')
+  const link = html.match(/<textarea\b[^>]*>([^<]*)<\/textarea>/)?.[1]
+  const path = 'skills/tiny-coworkers/SKILL.md'
+  assert.equal(link, 'https://raw.githubusercontent.com/zlayine/tiny-coworkers/main/' + path)
+  assert.ok(readFileSync(new URL(path, import.meta.url), 'utf8').startsWith('---\n'))
+})
