@@ -1,0 +1,454 @@
+import { station, decorate, standing, setLight } from './art.js'
+
+const $ = (selector) => document.querySelector(selector)
+const dialog = $('#task')
+const capacity = 12
+const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+const report = $('#report')
+const cards = new Map()
+let lastAcknowledged = 0
+let chosen,
+  unread = [],
+  confirming = false
+function summary(update) {
+  return (
+    update.summary ||
+    (update.outcome === 'Failed'
+      ? 'Turn failed. No safe error detail available.'
+      : 'Turn ended. No safe result preview available.')
+  )
+}
+function owner(update) {
+  return [...new Set([update.nickname, update.role, update.workspace])].filter(Boolean).join(' · ')
+}
+function openReport(update) {
+  chosen = update.id
+  $('#read-error').textContent = ''
+  $('#portrait').replaceChildren(standing(update.avatar))
+  $('#result-owner').textContent = owner(update)
+  $('#result-time').textContent = update.outcome + ' · ' + new Date(update.at).toLocaleString()
+  $('#result-name').textContent = update.name
+  $('#result-parent').textContent = update.parentTitle
+    ? 'Parent thread · ' + update.parentTitle
+    : ''
+  $('#result-body').textContent = summary(update)
+  report.showModal()
+}
+function card(update) {
+  const button = document.createElement('button')
+  button.className = 'arrival'
+  button.innerHTML =
+    '<span class="speech"><span class="who"></span><b></b><span class="excerpt"></span></span>'
+  button.prepend(standing(update.avatar))
+  button.querySelector('.who').textContent = update.nickname || update.workspace || update.role
+  const time = new Date(update.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  button.querySelector('b').textContent =
+    update.name === 'Task title unavailable' && !update.parentTitle
+      ? update.outcome + ' · ' + time
+      : subject(update)
+  button.querySelector('.excerpt').textContent = summary(update)
+  button.onclick = () => openReport(update)
+  return button
+}
+function renderUpdates(updates) {
+  if (confirming) return
+  unread = updates
+  for (const [id, button] of cards) {
+    if (!updates.some((item) => item.id === id)) {
+      button.remove()
+      cards.delete(id)
+      if (chosen === id && report.open) report.close()
+    }
+  }
+  for (const update of [...updates].reverse()) {
+    if (cards.has(update.id)) continue
+    const button = card(update)
+    cards.set(update.id, button)
+    $('#reports').prepend(button)
+  }
+  const count = String(updates.length)
+  if ($('#unread').textContent !== count) $('#unread').textContent = count
+  $('#unread').setAttribute('aria-label', count + ' unread')
+  if (!updates.length) $('#all-error').textContent = ''
+  showSidebar()
+}
+const lamp = $('#lamp')
+let collapsed = false
+try {
+  const style = localStorage.getItem('office.lamp')
+  if ([...lamp.options].some((option) => option.value === style)) lamp.value = style
+  collapsed = localStorage.getItem('office.finished.closed') === 'true'
+} catch {
+  // Storage is optional in private browsing.
+}
+function showSidebar() {
+  const open = unread.length > 0 && !collapsed
+  $('#waiting').hidden = !unread.length
+  $('#waiting').inert = !open
+  $('.room').classList.toggle('waiting', !!unread.length)
+  $('.room').classList.toggle('closed', collapsed)
+  const reopen = $('#reopen')
+  reopen.hidden = !unread.length || open
+  reopen.setAttribute('aria-label', 'Show finished agents, ' + unread.length + ' unread')
+  reopen.querySelector('span').textContent = unread.length
+}
+function remember(key, value) {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    // Keep the preference for this page only.
+  }
+}
+function toggleSidebar(close) {
+  collapsed = close
+  remember('office.finished.closed', String(close))
+  showSidebar()
+  $(close ? '#reopen' : '#hide-finished').focus()
+}
+$('#hide-finished').onclick = () => toggleSidebar(true)
+$('#reopen').onclick = () => toggleSidebar(false)
+$('#dismiss').onclick = () => report.close()
+report.onclose = () => {
+  chosen = undefined
+  $('#portrait').replaceChildren()
+  for (const field of report.querySelectorAll('p,strong,h2')) field.textContent = ''
+}
+$('#ack').onclick = () => acknowledge(false)
+$('#ack-all').onclick = () => acknowledge(true)
+async function acknowledge(all) {
+  const id = all ? unread[0]?.id : chosen
+  if (!id || confirming) return
+  const error = $(all ? '#all-error' : '#read-error')
+  error.textContent = ''
+  confirming = true
+  $('#ack').disabled = $('#ack-all').disabled = true
+  $('#reports').inert = true
+  try {
+    const response = await fetch('/ack', {
+      method: 'POST',
+      headers: { 'X-Office-Ack': all ? 'through:' + id : id },
+      signal: AbortSignal.timeout(4000),
+    })
+    if (response.status !== 204) throw new Error()
+    confirming = false
+    lastAcknowledged++
+    renderUpdates(all ? [] : unread.filter((item) => item.id !== id))
+    $('#reports').inert = false
+    if (!report.open) ($('#reports button') || $('#live')).focus({ preventScroll: true })
+  } catch {
+    if (all || chosen === id) error.textContent = 'Could not mark as read. Please try again.'
+  } finally {
+    confirming = false
+    $('#reports').inert = false
+    $('#ack').disabled = $('#ack-all').disabled = false
+    if (all) poll()
+  }
+}
+
+let revision,
+  selectedId,
+  snapshot,
+  lastCheck,
+  frame = 0,
+  pending = false
+const agents = () => (snapshot ? [...snapshot.seats.filter(Boolean), ...snapshot.overflow] : [])
+
+function clearDetails() {
+  selectedId = undefined
+  for (const selector of ['#kicker', '#title', '#details']) $(selector).textContent = ''
+}
+function updateDetails() {
+  $('#lighting').hidden = selectedId !== undefined
+  if (selectedId === undefined) {
+    $('#kicker').textContent = 'Coverage'
+    $('#title').textContent = snapshot ? 'Local Codex activity' : 'Local status unavailable'
+    const checked = lastCheck
+      ? 'Last checked at ' + new Date(lastCheck).toLocaleTimeString() + '. '
+      : ''
+    const missing =
+      snapshot && (snapshot.stale || snapshot.unavailable)
+        ? snapshot.stale + ' stale, ' + snapshot.unavailable + ' unavailable. '
+        : ''
+    $('#details').textContent =
+      checked +
+      missing +
+      'Tiny Coworkers checks local Codex turns every 2 seconds, including standalone tasks and recorded subagents. Cloud-only ChatGPT agents are not visible. Turns without an update for 10 minutes are excluded. Names describe the thread. Recent actions come from activity types, without message text or commands. A branch can cover other work. Finished turns leave filtered local previews until you mark them read. Select a cat to send it for a walk.'
+    return
+  }
+  const agent = agents().find((a) => a.id === selectedId)
+  if (!agent) {
+    dialog.close()
+    clearDetails()
+    return
+  }
+
+  $('#kicker').textContent = ['Thread', agent.nickname, agent.role, agent.workspace]
+    .filter(Boolean)
+    .join(' · ')
+  $('#title').textContent = agent.name
+  $('#details').textContent = [
+    agent.parentTitle && 'Parent thread · ' + agent.parentTitle,
+    agent.ticket && 'Ticket · ' + agent.ticket,
+    agent.branch && 'Branch · ' + agent.branch,
+    '',
+    'Latest activity · ' + (agent.activity || 'No action recorded yet'),
+    new Date(agent.activityAt || agent.at).toLocaleString(),
+  ]
+    .filter((line) => typeof line === 'string')
+    .join('\n')
+}
+function heading(agent) {
+  return (
+    agent.nickname || agent.ticket || (agent.role === 'Subagent' ? 'Subagent' : agent.workspace)
+  )
+}
+function subject(agent) {
+  if (agent.name === 'Task title unavailable' && agent.parentTitle)
+    return 'Parent · ' + agent.parentTitle
+  return agent.name
+}
+function recent(agent) {
+  if (agent.branch && /^(?:new voice chat|task title unavailable)$/i.test(agent.name))
+    return 'Branch · ' + agent.branch.split('/').at(-1)
+  return agent.activity ?? 'Activity unavailable'
+}
+function inspect(id) {
+  selectedId = id
+  updateDetails()
+  dialog.showModal()
+}
+dialog.onclose = () => {
+  if (!dialog.open) clearDetails()
+}
+$('#live').onclick = () => inspect()
+$('#close').onclick = () => dialog.close()
+dialog.onclick = (e) => {
+  if (e.target === dialog && !dialog.matches(':hover')) dialog.close()
+}
+
+function label(container, agent) {
+  let button = container.querySelector('.label')
+  if (!button) {
+    button = document.createElement('button')
+    button.className = 'label'
+    button.innerHTML =
+      '<span class="meta"><strong></strong><span class="state"><i></i>Working</span></span><b></b><span class="recent"></span><span class="full"></span>'
+    container.append(button)
+  }
+  button.onclick = () => inspect(agent.id)
+  button.querySelector('strong').textContent = heading(agent)
+  button.querySelector('b').textContent = subject(agent)
+  button.querySelector('.recent').textContent = recent(agent)
+  button.querySelector('.full').textContent = [
+    agent.name,
+    [agent.role, agent.workspace, agent.nickname, agent.ticket]
+      .filter((v) => v && v !== heading(agent))
+      .join(' · '),
+    agent.parentTitle && 'Parent · ' + agent.parentTitle,
+    agent.branch && 'Branch · ' + agent.branch,
+    'Latest · ' +
+      (agent.activity ?? 'Activity unavailable') +
+      (agent.activityAt ? ' · ' + new Date(agent.activityAt).toLocaleTimeString() : ''),
+  ]
+    .filter(Boolean)
+    .join('\n')
+}
+function deskElement() {
+  const el = document.createElement('div')
+  el.className = 'desk'
+  return el
+}
+const desks = Array.from({ length: capacity }, (_, index) => {
+  const el = deskElement()
+  const sprite = station(index)
+  sprite.draw(null, 0)
+  const scene = document.createElement('div')
+  scene.className = 'station'
+  scene.append(sprite.el)
+  el.append(scene)
+  const light = document.createElement('button')
+  light.className = 'light-switch'
+  light.onclick = () => {
+    lamp.selectedIndex = (lamp.selectedIndex + 1) % lamp.options.length
+    applyLamp()
+  }
+  $('section').append(el)
+  return { el, sprite, scene, light }
+})
+function seat(desk, agent) {
+  const old = desk.agent
+  const changed = old?.id !== agent?.id
+  if (!changed && !agent) return false
+  const { el, sprite } = desk
+  desk.agent = agent
+  if (changed) el.querySelector('.label')?.remove()
+  if (agent) {
+    el.dataset.state = 'working'
+    label(el, agent)
+  } else delete el.dataset.state
+  if (agent && snapshot.sky?.altitude < 0) {
+    if (!desk.light.isConnected) desk.scene.append(desk.light)
+  } else desk.light.remove()
+  if (changed) sprite.draw(agent, frame)
+  return changed
+}
+const extraRows = new Map()
+function showOverflow(overflow) {
+  const extra = $('#extra')
+  extra.hidden = !overflow.length
+  extra.textContent = '+' + overflow.length + ' in list'
+  for (const [id, row] of extraRows)
+    if (!overflow.some((a) => a.id === id)) {
+      row.remove()
+      extraRows.delete(id)
+    }
+  for (const agent of overflow) {
+    if (!extraRows.has(agent.id)) {
+      const row = deskElement()
+      row.dataset.state = 'working'
+      $('#overflow').append(row)
+      extraRows.set(agent.id, row)
+    }
+    label(extraRows.get(agent.id), agent)
+  }
+}
+let lastSky
+function updateSky(sky) {
+  if (!sky) return
+  const now = new Date(snapshot.now)
+  const clock = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const day = now.toLocaleDateString([], { month: 'short', day: 'numeric' })
+  $('#local-time').textContent = day + ' · ' + clock
+  $('#local-time').dateTime = now.toISOString()
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const origin = sky.approximate ? 'UTC offset estimate' : 'Time zone reference city'
+  $('#sun-info').textContent =
+    day +
+    ' · ' +
+    clock +
+    ' · ' +
+    zone +
+    '\n' +
+    sky.phase[0].toUpperCase() +
+    sky.phase.slice(1) +
+    ' · Sun ' +
+    sky.altitude +
+    '° · ' +
+    origin
+  const signature = [sky.phase, sky.progress, sky.altitude, lamp.value].join()
+  if (lastSky === signature) return
+  lastSky = signature
+  setLight(sky, lamp.value)
+  for (const desk of desks) {
+    desk.sprite.draw(desk.agent, frame)
+    desk.light.setAttribute(
+      'aria-label',
+      'Change night light for all desks · ' + lamp.selectedOptions[0].text,
+    )
+  }
+  decorate()
+}
+lamp.onchange = applyLamp
+function applyLamp() {
+  remember('office.lamp', lamp.value)
+  updateSky(snapshot?.sky)
+}
+function render() {
+  updateSky(snapshot?.sky)
+  if (!snapshot) {
+    $('#local-time').textContent = ''
+    $('#sun-info').textContent = 'Local lighting unavailable'
+  }
+  if (dialog.open) updateDetails()
+  const changes = desks.map((desk, i) => seat(desk, snapshot?.seats[i]))
+  if (changes.includes(true)) decorate()
+  showOverflow(snapshot?.overflow ?? [])
+  if (snapshot) renderUpdates(snapshot.updates ?? [])
+  const uncertain = snapshot && snapshot.stale + snapshot.unavailable
+  const active = agents().length
+  const count = snapshot && (active || !uncertain) ? String(active) : '–'
+  if ($('#count').textContent !== count) $('#count').textContent = count
+  const status = !snapshot ? 'Offline' : uncertain ? 'Partial' : 'Live'
+  $('#live span').textContent = status
+  $('#live').setAttribute('aria-label', status + ' · View coverage and lighting')
+  $('header').classList.toggle('warning', status !== 'Live')
+  $('#empty').hidden = active > 0
+  $('#empty').textContent = !snapshot
+    ? 'Status unavailable'
+    : uncertain
+      ? 'No confirmed activity'
+      : 'No one is working right now'
+}
+function validAgent(agent) {
+  return (
+    agent &&
+    Number.isInteger(agent.id) &&
+    Number.isInteger(agent.avatar) &&
+    agent.avatar >= 0 &&
+    agent.avatar < capacity &&
+    Number.isFinite(agent.at) &&
+    typeof agent.name === 'string' &&
+    typeof agent.workspace === 'string' &&
+    typeof agent.role === 'string'
+  )
+}
+async function poll() {
+  if (pending) return
+  pending = true
+  const epoch = lastAcknowledged
+  try {
+    const response = await fetch('/status', { signal: AbortSignal.timeout(4000) })
+    if (!response.ok) throw new Error()
+    const current = response.headers.get('X-Office-Revision')
+    if (revision && current && revision !== current) {
+      location.reload()
+      return
+    }
+    if (current) revision = current
+    const data = await response.json()
+    if (
+      data.seats.length !== capacity ||
+      !data.seats.every((a) => a === null || validAgent(a)) ||
+      !data.overflow.every(validAgent) ||
+      !Number.isInteger(data.stale) ||
+      !Number.isInteger(data.unavailable)
+    )
+      throw new Error()
+    if (epoch !== lastAcknowledged) data.updates = unread
+    snapshot = data
+    lastCheck = data.now
+  } catch {
+    snapshot = undefined
+  }
+  pending = false
+  render()
+}
+for (const id of ['floor', 'list']) {
+  $('#' + id).onclick = () => {
+    $('main').classList.toggle('list', id === 'list')
+    for (const button of document.querySelectorAll('.switch button'))
+      button.setAttribute('aria-pressed', button.id === id)
+    if (id === 'floor') decorate()
+  }
+}
+$('#extra').onclick = () => {
+  $('#list').click()
+  $('#overflow button')?.focus()
+}
+setInterval(() => {
+  if (reduced.matches || document.hidden || $('main').classList.contains('list')) return
+  frame++
+  for (const desk of desks) if (desk.agent) desk.sprite.draw(desk.agent, frame)
+}, 240)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return
+  if (snapshot && Date.now() - lastCheck > 10000) {
+    snapshot = undefined
+    render()
+  }
+  poll()
+})
+poll()
+setInterval(poll, 2000)
+new ResizeObserver(decorate).observe($('section'))
+setInterval(decorate, 30000)

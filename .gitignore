@@ -1,0 +1,14 @@
+work/
+outputs/
+sessions.local.json
+node_modules/
+.DS_Store
+*.log
+.env
+.env.*
+*.sqlite*
+*.db
+*.db-*
+*.pem
+*.key
+.codex/

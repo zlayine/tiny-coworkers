@@ -1,0 +1,78 @@
+<p align="center">
+  <img src="public/office.svg" width="72" height="72" alt="">
+</p>
+
+<h1 align="center">Tiny Coworkers</h1>
+
+<p align="center"><strong>Your AI agents finally have an office.</strong></p>
+<p align="center">
+  Watch local Codex agents take a desk, follow their work, and read their reports as they finish.<br>
+  Twelve desks. Six cats. No API key.
+</p>
+
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#around-the-office">Around the office</a> ·
+  <a href="#privacy">Privacy</a> ·
+  <a href="#contributing">Contributing</a> ·
+  <a href="LICENSE">MIT license</a>
+</p>
+
+![A day in Tiny Coworkers. Codex agents arrive, work at pixel art desks and leave reports while cats roam and the night lights come on.](docs/demo.gif)
+
+<p align="center"><em>A day in the office, sped up. All tasks and reports in the demo are fictional.</em></p>
+
+## Quick start
+
+You need **Node.js 24** and a local Codex installation that records [compatible session data](#compatibility). The app uses Node's built-in SQLite support and has no package dependencies.
+
+```sh
+git clone https://github.com/zlayine/tiny-coworkers.git
+cd tiny-coworkers
+npm start
+```
+
+Open **[127.0.0.1:4182](http://127.0.0.1:4182/)** and start a task in Codex. A coworker should take a seat within a few seconds. Leave the server running to collect reports, even with the browser closed. Press `Ctrl+C` to stop it.
+
+## Around the office
+
+| Where to look | What you'll find |
+| --- | --- |
+| **Desks** | Each active turn gets a coworker. Select their card to see the latest action, project, branch and parent thread when available. |
+| **List** | See everyone at once, including agents waiting for one of the twelve desks. |
+| **Finished** | Read short results from completed or failed turns. Close the panel to keep them unread, or mark them as read across local tabs. |
+| **Live** | Check sync status and choose amber, mint or violet desk lights. After sunset, click a floating light to cycle through the colors. |
+| **Cats** | Click a cat or focus it and press Enter or Space to send it for a walk. The office respects reduced motion settings. |
+
+The light outside follows your time zone. Tiny Coworkers estimates the sun's position using the local zone table and [NOAA's solar equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF). It falls back to your UTC offset without requesting location access.
+
+## Privacy
+
+**Keep the dashboard local.** It binds to `127.0.0.1` and has no login. Other processes on your computer can read it. Avoid exposing it through a public proxy or tunnel.
+
+- The server opens Codex databases read-only. It uses activity types for status labels and keeps raw commands, tool arguments and session IDs out of the browser response.
+- For reports, a local filter examines up to 6,000 characters of a final answer. It keeps selected technical statements, test counts and review details. No external model or analytics service receives your data.
+- Unread previews and display metadata live in `work/office-updates.json`, which Git ignores. Marking reports as read removes them from the queue and leaves Codex history untouched.
+- Filters can miss sensitive text. Check project names, titles, branches and reports before sharing a screenshot or screen recording.
+
+## Compatibility
+
+Tested on macOS with Node.js 24. Tiny Coworkers reads `~/.codex/thread_history_1.sqlite` and `~/.codex/state_5.sqlite`. These are internal Codex files and their schemas can change. Cloud-only sessions and agents running on other machines are outside this view.
+
+| Status | What to check |
+| --- | --- |
+| **Offline** | Confirm Codex has recorded local activity and both databases exist and are readable. A different schema can also cause this state. |
+| **Partial** | Select the indicator to see how many turns are stale or missing metadata. Turns with no updates for ten minutes drop off the floor. |
+| **Live, empty office** | Start a longer task. A short turn can finish between polls. Reports from before the server started are skipped. |
+
+A report summarizes what the agent said. Check the original thread before relying on a result.
+
+## Contributing
+
+Run `npm test` with Node.js 24. The tests use synthetic data and temporary databases. Please use fictional tasks in issues, screenshots and pull requests, too.
+
+- [Activity tracking](status.mjs) finds local turns and [filters their labels](labels.mjs).
+- [Seating](seating.mjs) keeps coworkers at the same desk. [The inbox](updates.mjs) stores unread reports.
+- [Pixel art](public/art.js) draws the room, coworkers and cats on canvas. [The interface](public/office.js) connects them to live updates.
+
+Independent community project. Released under the [MIT License](LICENSE).
