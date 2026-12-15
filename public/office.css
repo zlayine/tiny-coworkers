@@ -162,8 +162,7 @@ i {
   height: 32px;
   border-radius: 5px;
 }
-.switch [aria-pressed='true'],
-dialog a {
+.switch [aria-pressed='true'] {
   background: var(--ink);
   color: var(--paper);
 }
@@ -320,13 +319,6 @@ dialog::backdrop {
 dialog p {
   color: #614b45;
   line-height: 1.6;
-}
-dialog a {
-  display: inline-block;
-  padding: 12px 18px;
-  border-radius: 8px;
-  text-decoration: none;
-  font-weight: bold;
 }
 @media (max-width: 1000px) {
   section {
@@ -1290,6 +1282,14 @@ dialog h2,
   color: var(--green);
   font-weight: 650;
   margin-top: 12px;
+}
+#coverage footer {
+  margin-top: 16px;
+  font-size: 13px;
+}
+#coverage a {
+  font-weight: 700;
+  text-underline-offset: 3px;
 }
 .lamp-setting {
   margin-top: 10px;
