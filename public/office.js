@@ -188,7 +188,7 @@ const agents = () => (snapshot ? [...snapshot.seats.filter(Boolean), ...snapshot
 
 const historyList = $('#history')
 let displayedHistory
-const calendar = new Intl.DateTimeFormat([], { month: 'short', day: 'numeric' })
+const calendar = new Intl.DateTimeFormat([], { dateStyle: 'full', timeStyle: 'medium' })
 const relative = new Intl.RelativeTimeFormat('en')
 function activityAge(at) {
   const minutes = Math.floor((Date.now() - at) / 60000)
@@ -197,21 +197,27 @@ function activityAge(at) {
   if (minutes < 1440) return relative.format(-Math.floor(minutes / 60), 'hour')
   return relative.format(-Math.floor(minutes / 1440), 'day')
 }
-function activityDate(at) {
-  return Number.isFinite(at) && Number.isFinite(new Date(at).getTime()) ? calendar.format(at) : ''
+function updateActivityTime(time, at) {
+  if (!Number.isFinite(at) || !Number.isFinite(new Date(at).getTime())) {
+    time.removeAttribute('datetime')
+    time.removeAttribute('title')
+    time.textContent = ''
+    return
+  }
+  const stamp = new Date(at).toISOString()
+  if (time.dateTime !== stamp) {
+    time.dateTime = stamp
+    time.title = calendar.format(at)
+  }
+  const age = activityAge(at)
+  if (time.textContent !== age) time.textContent = age
 }
 function activityRow({ label, at }) {
   const row = document.createElement('li')
   const description = document.createElement('span')
   description.textContent = label
   const time = document.createElement('time')
-  const date = activityDate(at)
-  if (date) {
-    time.dateTime = new Date(at).toISOString()
-    const age = document.createElement('span')
-    age.textContent = activityAge(at)
-    time.append(date + ' ', age)
-  }
+  updateActivityTime(time, at)
   row.append(description, time)
   return row
 }
@@ -222,10 +228,7 @@ function showHistory(agent) {
   const signature = JSON.stringify(events)
   if (signature === displayedHistory) {
     // Refresh ages on the normal poll without resetting the scroll position.
-    for (const time of historyList.querySelectorAll('time[datetime]')) {
-      const age = activityAge(Date.parse(time.dateTime))
-      if (age !== time.lastChild.textContent) time.lastChild.textContent = age
-    }
+    historyList.querySelectorAll('time').forEach((time, i) => updateActivityTime(time, events[i].at))
     return
   }
   displayedHistory = signature
@@ -311,7 +314,7 @@ function label(container, agent) {
       <span class="meta"><strong></strong> <span class="project"></span> <span class="ticket"></span></span>
       <b></b>
       <span class="progress"><i></i><span class="recent"></span></span>
-      <span class="full"></span>`
+      <span class="full"><span></span><time></time></span>`
     container.append(button)
   }
   button.onclick = () => inspect(agent.id)
@@ -320,14 +323,15 @@ function label(container, agent) {
   button.querySelector('.ticket').textContent = agent.ticket ?? ''
   button.querySelector('b').textContent = subject(agent)
   button.querySelector('.recent').textContent = recent(agent)
-  const date = activityDate(agent.activityAt)
-  button.querySelector('.full').textContent = [
+  const time = button.querySelector('.full time')
+  updateActivityTime(time, agent.activityAt)
+  button.querySelector('.full span').textContent = [
     agent.role === 'Subagent' && !agent.nickname
       ? 'Subagent name unavailable'
       : agent.role !== 'Agent' && agent.role,
     agent.parentTitle && agent.name !== 'Task title unavailable' && 'Parent · ' + agent.parentTitle,
     agent.branch && 'Branch · ' + agent.branch,
-    [recent(agent), date, date && activityAge(agent.activityAt)].filter(Boolean).join(' · '),
+    recent(agent) + (time.textContent ? ' · ' : ''),
   ]
     .filter(Boolean)
     .join('\n')

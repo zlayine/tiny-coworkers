@@ -555,17 +555,9 @@ main {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-#history time span::before {
-  content: '· ';
-}
-@media (max-width: 540px) {
-  #history time span {
-    display: block;
-    line-height: 16px;
-  }
-  #history time span::before {
-    content: none;
-  }
+.full time {
+  position: relative;
+  white-space: nowrap;
 }
 @media (max-height: 520px) {
   #task[open]:has(#activity:not([hidden])) {
