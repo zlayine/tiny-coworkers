@@ -1,6 +1,5 @@
-export const host = '127.0.0.1'
-export const port = 4182
-const allowedHosts = new Set([host + ':' + port, 'office.localhost:' + port])
+import { host, port, defaultName, localAddress } from './settings.mjs'
+
 const assets = new Map([
   ['/', 'text/html; charset=utf-8'],
   ['/office.svg', 'image/svg+xml'],
@@ -9,11 +8,12 @@ const assets = new Map([
   ['/art.js', 'text/javascript; charset=utf-8'],
 ])
 
-export function route({ url, method, headers }) {
+export function route({ url, method, headers }, name = defaultName) {
+  const allowed = headers.host === host + ':' + port || headers.host === localAddress(name)
   if (url === '/ack' && method === 'POST') {
     const id = headers['x-office-ack']
     if (
-      allowedHosts.has(headers.host) &&
+      allowed &&
       headers.origin === 'http://' + headers.host &&
       headers['sec-fetch-site'] === 'same-origin' &&
       /^(?:through:)?[a-f0-9]{32}$/.test(id)
@@ -26,7 +26,7 @@ export function route({ url, method, headers }) {
   const external = site === 'cross-site' || site === 'same-site'
   if (
     method !== 'GET' ||
-    !allowedHosts.has(headers.host) ||
+    !allowed ||
     (!visit && (external || (headers.origin && headers.origin !== 'http://' + headers.host)))
   )
     return { status: 403 }

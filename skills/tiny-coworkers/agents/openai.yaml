@@ -1,0 +1,4 @@
+interface:
+  display_name: "Tiny Coworkers"
+  short_description: "Choose a localhost name and run Tiny Coworkers"
+  default_prompt: "Use $tiny-coworkers to set up my local Codex office."

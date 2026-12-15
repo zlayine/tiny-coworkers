@@ -29,10 +29,17 @@ You need **Node.js 24** and a local Codex installation that records [compatible 
 ```sh
 git clone https://github.com/zlayine/tiny-coworkers.git
 cd tiny-coworkers
-npm start
+npm run setup
 ```
 
-Open **[127.0.0.1:4182](http://127.0.0.1:4182/)** and start a task in Codex. A coworker should take a seat within a few seconds. Leave the server running to collect reports, even with the browser closed. Press `Ctrl+C` to stop it.
+Setup asks two questions. You can also ask Codex to follow the [Tiny Coworkers setup skill](skills/tiny-coworkers/SKILL.md) in this checkout.
+
+1. **What localhost name would you like?** Press Enter for `office` or type a name like `studio` to use `http://studio.localhost:4182/`.
+2. **Keep Tiny Coworkers running after you close the terminal?** Press Enter for **no** and stop with Ctrl+C. Choose **yes** to collect reports in the background and run `npm stop` from this folder to stop it.
+
+Open the printed URL and start a task in Codex. A coworker should take a seat within a few seconds. If your browser can't resolve the name, use [127.0.0.1:4182](http://127.0.0.1:4182/).
+
+The choices apply to this run. To reuse them without prompts, run `npm run setup -- studio yes` with your name and answer. Background mode doesn't restart at login. Plain `npm start` still runs in the foreground at `office.localhost:4182`.
 
 ## Around the office
 

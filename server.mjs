@@ -1,11 +1,13 @@
-import { host, port, route } from './routes.mjs'
+import { route } from './routes.mjs'
+import { host, port, localhostName, backgroundFile, localAddress } from './settings.mjs'
 import { createServer } from 'node:http'
-import { mkdirSync, readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { localActivity } from './status.mjs'
 import { sunlight } from './solar.mjs'
 import { office } from './seating.mjs'
 import { completions, inbox } from './updates.mjs'
 import { fileURLToPath } from 'node:url'
+const name = localhostName(process.env.TINY_COWORKERS_NAME)
 const local = (name) => readFileSync(new URL(name, import.meta.url))
 const allocate = office()
 const revision = Date.now().toString(36)
@@ -34,8 +36,6 @@ function refresh() {
     current = undefined
   }
 }
-refresh()
-setInterval(refresh, 2500)
 createServer((req, res) => {
   res.setHeader('Cache-Control', 'no-store')
   res.setHeader('Referrer-Policy', 'no-referrer')
@@ -45,7 +45,7 @@ createServer((req, res) => {
     "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
   )
   res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
-  const { status, type, path, ack } = route(req)
+  const { status, type, path, ack } = route(req, name)
   if (ack) {
     try {
       if (!updates.ack(ack)) return res.writeHead(409).end()
@@ -68,4 +68,18 @@ createServer((req, res) => {
   res
     .writeHead(status, { 'Content-Type': type })
     .end(JSON.stringify({ ...current, updates: updates.list() }))
-}).listen(port, host, () => console.log('http://' + host + ':' + port))
+}).listen(port, host, () => {
+  refresh()
+  setInterval(refresh, 2500)
+  const url = 'http://' + localAddress(name) + '/'
+  if (process.argv[2] === '--background' && process.send) {
+    // Removing a checkout-local marker avoids signaling a stale or reused PID.
+    writeFileSync(backgroundFile, '', { flag: 'a', mode: 0o600 })
+    setInterval(() => {
+      if (!existsSync(backgroundFile)) process.exit(0)
+    }, 500)
+    process.send(url)
+  } else {
+    console.log(url + ' or http://' + host + ':' + port + '/')
+  }
+})
