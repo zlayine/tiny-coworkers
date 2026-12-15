@@ -224,7 +224,7 @@ canvas {
   position: absolute;
   inset: 0;
 }
-.desk:hover .label {
+.label:hover {
   box-shadow:
     0 4px #306451,
     0 7px #91553442;
@@ -1014,9 +1014,17 @@ dialog h2,
   left: calc(35 / 110 * 100%);
   top: calc(8 / 82 * 100%);
   transform: translate(-50%, -50%);
-  width: 42%;
-  height: max(28px, 22%);
+  width: max(44px, 44%);
+  height: max(32px, 23%);
   border-radius: 8px;
+}
+.light-switch:focus-visible {
+  outline-color: #fff8cf;
+}
+@media (hover: hover) {
+  .light-switch:hover {
+    box-shadow: inset 0 0 0 2px #fff8cf88;
+  }
 }
 .after-sunset .station {
   width: min(100%, calc((var(--row) - var(--card) - 12px) * 1.34146));
@@ -1053,7 +1061,7 @@ dialog h2,
     0 3px #142537,
     0 6px #17192c55;
 }
-[data-phase='night'] .desk:hover .label {
+[data-phase='night'] .label:hover {
   background: #304357;
 }
 [data-phase='night'] .list .full::first-line,

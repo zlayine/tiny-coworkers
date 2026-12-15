@@ -253,6 +253,9 @@ function label(container, agent) {
     .filter(Boolean)
     .join('\n')
 }
+function nextLight() {
+  return lamp.options[(lamp.selectedIndex + 1) % lamp.options.length]
+}
 function deskElement() {
   const el = document.createElement('div')
   el.className = 'desk'
@@ -269,7 +272,7 @@ const desks = Array.from({ length: capacity }, (_, index) => {
   const light = document.createElement('button')
   light.className = 'light-switch'
   light.onclick = () => {
-    lamp.selectedIndex = (lamp.selectedIndex + 1) % lamp.options.length
+    lamp.value = nextLight().value
     applyLamp()
   }
   $('section').append(el)
@@ -341,6 +344,7 @@ function updateSky(sky) {
   setLight(sky, lamp.value)
   for (const desk of desks) {
     desk.sprite.draw(desk.agent, frame)
+    desk.light.title = 'Switch all desks to ' + nextLight().text
     desk.light.setAttribute(
       'aria-label',
       'Change night light for all desks · ' + lamp.selectedOptions[0].text,
