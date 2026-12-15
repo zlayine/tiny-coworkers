@@ -38,6 +38,7 @@ export function office() {
       branch,
       activity,
       activityAt,
+      activityHistory,
       parentTitle,
     } of agents) {
       if (group && !projects.has(group)) projects.set(group, ++project)
@@ -55,6 +56,7 @@ export function office() {
         branch,
         activity,
         activityAt,
+        activityHistory,
         parentTitle,
       })
     }

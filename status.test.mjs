@@ -174,8 +174,47 @@ test('recognizes the project name while filtering personal names', (t) => {
   const { add, read } = fixture(t)
   add('a', 'cli', null, 'Update Tiny Coworkers')
   add('b', 'cli', null, 'Update Tiny Coworkers for Alex Smith')
-  assert.deepEqual(read().agents.map(({ name }) => name), [
-    'Update Tiny Coworkers',
-    'Task title unavailable',
+  assert.deepEqual(
+    read().agents.map(({ name }) => name),
+    ['Update Tiny Coworkers', 'Task title unavailable'],
+  )
+})
+
+test('activity history is newest first, limited to this turn and excludes raw content', (t) => {
+  const { add, read, history } = fixture(t)
+  add('a', 'cli', null, 'Improve the catalog')
+  const insert = history.prepare('INSERT INTO thread_items VALUES(?,?,?,?,?,?,?)')
+  const data = JSON.stringify({ commandActions: [{ type: 'read' }], command: 'private command' })
+  insert.run('b', 'a-turn', 9, 'fileChange', 22, 26, null)
+  insert.run('a', 'old-turn', 8, 'imageView', 20, 25, null)
+  insert.run('a', 'a-turn', 1, 'commandExecution', 10, 11, data)
+  insert.run('a', 'a-turn', 2, 'userMessage', 12, 13, '{"text":"private prompt"}')
+  insert.run('a', 'a-turn', 3, 'mcpToolCall', 14, 15, '{"tool":"private tool"}')
+  insert.run('a', 'a-turn', 4, 'fileChange', 16, null, '{"changes":"private file"}')
+  const agent = read().agents[0]
+  assert.deepEqual(agent.activityHistory, [
+    { label: 'Editing files', at: 16 },
+    { label: 'Used a connected tool', at: 15 },
+    { label: 'Read files', at: 11 },
   ])
+  assert.equal(agent.activityHistory[0].label, agent.activity)
+  assert.equal(agent.activityHistory[0].at, agent.activityAt)
+  history.exec("UPDATE thread_items SET completed_at_ms=19 WHERE item_type='fileChange'")
+  assert.deepEqual(read().agents[0].activityHistory[0], { label: 'Edited files', at: 19 })
+  history.exec("UPDATE thread_items SET item_json='malformed' WHERE item_type='commandExecution'")
+  assert.deepEqual(read().agents[0].activityHistory.at(-1), { label: 'Ran a command', at: 11 })
+})
+
+test('an empty turn has no invented history and a busy turn returns its last 20 recognized actions', (t) => {
+  const { add, read, history } = fixture(t)
+  add('a', 'cli', null, 'Update settings')
+  assert.deepEqual(read().agents[0].activityHistory, [])
+  const insert = history.prepare(
+    "INSERT INTO thread_items VALUES('a','a-turn',?,'webSearch',?,?,NULL)",
+  )
+  for (let i = 1; i <= 25; i++) insert.run(i, i, i + 1)
+  const events = read().agents[0].activityHistory
+  assert.equal(events.length, 20)
+  assert.equal(events[0].at, 26)
+  assert.equal(events.at(-1).at, 7)
 })

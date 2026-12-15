@@ -71,22 +71,31 @@ const details = new Map([
   ['send_message_to_thread', ['Coordinating work', 'Sent a thread update']],
   ['capture_screen_context', ['Checking the screen', 'Checked the screen']],
 ])
+function activityEvent(item) {
+  const labels = details.get(item.action) ?? actions.get(item.item_type)
+  return {
+    label: labels[item.completed_at_ms == null ? 0 : 1],
+    at: item.completed_at_ms ?? item.started_at_ms,
+  }
+}
 export function recentActivity(history) {
   const lookup = history.prepare(`SELECT item_type,started_at_ms,completed_at_ms,
- CASE item_type
- WHEN 'commandExecution' THEN json_extract(item_json,'$.commandActions[0].type')
- WHEN 'mcpToolCall' THEN json_extract(item_json,'$.tool') END AS action
+ CASE
+ WHEN item_type='commandExecution' AND json_valid(item_json) THEN json_extract(item_json,'$.commandActions[0].type')
+ WHEN item_type='mcpToolCall' AND json_valid(item_json) THEN json_extract(item_json,'$.tool')
+ END AS action
  FROM thread_items WHERE thread_id=? AND turn_id=?
  AND item_type IN (${Array(actions.size).fill('?').join(',')})
- ORDER BY rollout_ordinal DESC LIMIT 1`)
+ ORDER BY rollout_ordinal DESC LIMIT 20`)
   return (turn) => {
-    const item = lookup.get(turn.thread_id, turn.turn_id, ...actions.keys())
-    if (!item) return { activity: null }
+    const activityHistory = lookup
+      .all(turn.thread_id, turn.turn_id, ...actions.keys())
+      .map(activityEvent)
+    const latest = activityHistory[0]
     return {
-      activity: (details.get(item.action) ?? actions.get(item.item_type))[
-        item.completed_at_ms ? 1 : 0
-      ],
-      activityAt: item.completed_at_ms ?? item.started_at_ms,
+      activity: latest?.label ?? null,
+      activityAt: latest?.at,
+      activityHistory,
     }
   }
 }

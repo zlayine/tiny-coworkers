@@ -41,3 +41,19 @@ test('overflow remains visible and takes freed seats before newcomers', () => {
   assert.deepEqual(next.seats.slice(1), first.seats.slice(1))
   assert.equal(next.overflow.at(-1).name, 'Task 16')
 })
+
+test('history follows an overflow agent to its desk and clears on departure', () => {
+  const allocate = office()
+  const activityHistory = [{ label: 'Read files', at: 123 }]
+  const agents = Array.from({ length: 13 }, (_, key) => ({
+    key,
+    activityHistory: key === 12 ? activityHistory : [],
+  }))
+  const poll = () => allocate({ agents, stale: 0, unavailable: 0 }, 1000)
+  assert.deepEqual(poll().overflow[0].activityHistory, activityHistory)
+  agents.shift()
+  assert.deepEqual(poll().seats[0].activityHistory, activityHistory)
+  agents.pop()
+  agents.push({ key: 13, activityHistory: [] })
+  assert.deepEqual(poll().seats[0].activityHistory, [])
+})
