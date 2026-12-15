@@ -512,7 +512,7 @@ main {
   font-weight: 600;
   line-height: 20px;
 }
-#history li span {
+#history li > span {
   overflow-wrap: anywhere;
 }
 #history li::before {
@@ -551,8 +551,21 @@ main {
 }
 #history time {
   margin-left: auto;
+  text-align: right;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+#history time span::before {
+  content: '· ';
+}
+@media (max-width: 540px) {
+  #history time span {
+    display: block;
+    line-height: 16px;
+  }
+  #history time span::before {
+    content: none;
+  }
 }
 @media (max-height: 520px) {
   #task[open]:has(#activity:not([hidden])) {

@@ -188,18 +188,30 @@ const agents = () => (snapshot ? [...snapshot.seats.filter(Boolean), ...snapshot
 
 const historyList = $('#history')
 let displayedHistory
+const calendar = new Intl.DateTimeFormat([], { month: 'short', day: 'numeric' })
+const relative = new Intl.RelativeTimeFormat('en')
+function activityAge(at) {
+  const minutes = Math.floor((Date.now() - at) / 60000)
+  if (minutes < 1) return 'just now'
+  if (minutes < 60) return relative.format(-minutes, 'minute')
+  if (minutes < 1440) return relative.format(-Math.floor(minutes / 60), 'hour')
+  return relative.format(-Math.floor(minutes / 1440), 'day')
+}
 function activityDate(at) {
-  return Number.isFinite(at) && Number.isFinite(new Date(at).getTime())
-    ? new Date(at).toLocaleDateString([], { month: 'short', day: 'numeric' })
-    : ''
+  return Number.isFinite(at) && Number.isFinite(new Date(at).getTime()) ? calendar.format(at) : ''
 }
 function activityRow({ label, at }) {
   const row = document.createElement('li')
   const description = document.createElement('span')
   description.textContent = label
   const time = document.createElement('time')
-  time.textContent = activityDate(at)
-  if (time.textContent) time.dateTime = new Date(at).toISOString()
+  const date = activityDate(at)
+  if (date) {
+    time.dateTime = new Date(at).toISOString()
+    const age = document.createElement('span')
+    age.textContent = activityAge(at)
+    time.append(date + ' ', age)
+  }
   row.append(description, time)
   return row
 }
@@ -208,7 +220,14 @@ function showHistory(agent) {
     ? agent.activityHistory
     : [{ label: recent(agent), at: agent.activityAt }]
   const signature = JSON.stringify(events)
-  if (signature === displayedHistory) return
+  if (signature === displayedHistory) {
+    // Refresh ages on the normal poll without resetting the scroll position.
+    for (const time of historyList.querySelectorAll('time[datetime]')) {
+      const age = activityAge(Date.parse(time.dateTime))
+      if (age !== time.lastChild.textContent) time.lastChild.textContent = age
+    }
+    return
+  }
   displayedHistory = signature
   $('#activity').hidden = false
   $('#history-title').textContent = events[0]?.update ? 'Agent updates' : 'Activity history'
@@ -301,13 +320,14 @@ function label(container, agent) {
   button.querySelector('.ticket').textContent = agent.ticket ?? ''
   button.querySelector('b').textContent = subject(agent)
   button.querySelector('.recent').textContent = recent(agent)
+  const date = activityDate(agent.activityAt)
   button.querySelector('.full').textContent = [
     agent.role === 'Subagent' && !agent.nickname
       ? 'Subagent name unavailable'
       : agent.role !== 'Agent' && agent.role,
     agent.parentTitle && agent.name !== 'Task title unavailable' && 'Parent · ' + agent.parentTitle,
     agent.branch && 'Branch · ' + agent.branch,
-    [recent(agent), activityDate(agent.activityAt)].filter(Boolean).join(' · '),
+    [recent(agent), date, date && activityAge(agent.activityAt)].filter(Boolean).join(' · '),
   ]
     .filter(Boolean)
     .join('\n')
