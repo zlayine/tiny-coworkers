@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta
+      name="description"
+      content="A little pixel-art office for your local Codex agents. See who’s working and what they’ve finished."
+    />
+    <meta name="theme-color" content="#252140" />
+    <title>Tiny Coworkers · A pixel office for Codex</title>
+    <link rel="icon" href="office.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="landing.css" />
+    <script src="scene.js" defer></script>
+    <script src="install.js" defer></script>
+  </head>
+  <body>
+    <canvas id="office" aria-hidden="true"></canvas>
+    <main>
+      <h1><canvas id="wordmark" aria-hidden="true"></canvas><span>Tiny Coworkers</span></h1>
+      <p>A pixel office for your Codex agents.</p>
+      <button id="copy">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6V3H3v13h3M9 9h12v12H9z" /></svg>
+        <span>Copy install prompt</span>
+      </button>
+      <small id="hint" role="status">Paste into Codex or Claude Code</small>
+      <textarea hidden readonly aria-label="Install prompt"></textarea>
+    </main>
+  </body>
+</html>
