@@ -32,14 +32,14 @@ cd tiny-coworkers
 npm run setup
 ```
 
-Setup asks two questions. You can also ask Codex to follow the [Tiny Coworkers setup skill](skills/tiny-coworkers/SKILL.md) in this checkout.
+Setup asks two questions, one at a time. You can also ask Codex to follow the [Tiny Coworkers setup skill](skills/tiny-coworkers/SKILL.md) in this checkout.
 
-1. **What localhost name would you like?** Press Enter for `office` or type a name like `studio` to use `http://studio.localhost:4182/`.
-2. **Keep Tiny Coworkers running after you close the terminal?** We recommend **yes** to keep collecting reports. Run `npm stop` in this folder to stop it. Press Enter for **no** to keep it in the terminal and stop with Ctrl+C.
+1. **Which local address would you like?** Press Enter for `office.localhost`, type `studio` for `studio.localhost`, or enter a custom name.
+2. **Run in the foreground or background?** Press Enter for `foreground` and stop with Ctrl+C. Choose `background` to keep collecting reports after closing the terminal. Run `npm stop` in this folder to stop it.
 
 Open the printed URL and start a task in Codex. A coworker should take a seat within a few seconds. If port 4182 is busy, setup picks a free loopback port and leaves the other service running. If your browser can't resolve the name, use `127.0.0.1` with the same printed port. Each checkout can run one instance at a time.
 
-The choices apply to this run. To reuse them without prompts, run `npm run setup -- studio yes` with your name and answer. Background mode doesn't restart at login. Plain `npm start` runs in the foreground and prints the selected port.
+The choices apply to this run. To reuse them without prompts, run `npm run setup -- studio background` with your name and mode. The older `yes` (background) and `no` (foreground) arguments still work. Background mode doesn't restart at login. Plain `npm start` runs in the foreground and prints the selected port.
 
 ## Around the office
 

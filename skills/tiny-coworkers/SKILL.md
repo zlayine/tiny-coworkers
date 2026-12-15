@@ -18,17 +18,15 @@ Keep Codex data on this computer. Never upload sessions, database files, task na
 
 If Tiny Coworkers is already running, skip to verification with its existing URL. If another service owns port 4182, leave it running. Setup automatically selects a free loopback port. Never stop a process, change DNS, edit a hosts file or add a login item as part of installation.
 
-Ask both questions together, skipping choices already supplied. Wait for the answers.
+Ask one question per message. Skip any choice the user has already supplied. Wait for a valid answer before asking the next question.
 
-1. What localhost name would you like? The default `office` normally opens at `http://office.localhost:4182/`.
-2. Keep it running after you close the terminal? Recommend yes for continuous reports. The default is no.
-
-Accept a single label with an optional `.localhost` suffix. Trim it, lowercase it and remove the suffix. Require 1–63 ASCII letters, digits or internal hyphens. Clarify only invalid choices.
+1. **Which local address would you like?** Offer `office.localhost` (default), `studio.localhost`, or a custom name. Accept a single label with an optional `.localhost` suffix. Trim it, lowercase it and remove the suffix. Require 1–63 ASCII letters, digits or internal hyphens. If invalid, ask again for the name alone.
+2. **Run in the foreground or background?** Explain that foreground runs in the current terminal. Recommend background for collecting reports after the terminal closes. Wait for the user's choice and require explicit consent for background mode.
 
 From the checkout root, substitute the validated label for `office` and pass both choices to avoid a second prompt.
 
-- **Background** · With an explicit yes, run `npm run setup -- office yes`. Stop with `npm stop` in the same checkout. It won't restart at login.
-- **Foreground** · Run `npm run setup -- office no` in a terminal the user controls. Stop with Ctrl+C. If no such terminal is available, give the user that command.
+- **Background** · Run `npm run setup -- office background`. Stop with `npm stop` in the same checkout. It won't restart at login.
+- **Foreground** · Run `npm run setup -- office foreground` in a terminal the user controls. Stop with Ctrl+C. If no such terminal is available, give the user that command.
 
 ## Verify and hand off
 

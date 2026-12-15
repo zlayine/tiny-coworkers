@@ -12,9 +12,13 @@ export function localhostName(input = '') {
   return name
 }
 
-export function options(label, answer) {
-  const name = localhostName(label)
+export function backgroundMode(answer) {
   const choice = answer.trim().toLowerCase()
-  if (!['', 'y', 'yes', 'n', 'no'].includes(choice)) throw new Error('Please answer yes or no.')
-  return { name, background: choice.startsWith('y') }
+  if (['background', 'yes', 'y'].includes(choice)) return true
+  if (['foreground', 'no', 'n', ''].includes(choice)) return false
+  throw new Error('Choose foreground or background.')
+}
+
+export function options(label, answer) {
+  return { name: localhostName(label), background: backgroundMode(answer) }
 }

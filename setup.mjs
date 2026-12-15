@@ -1,16 +1,22 @@
 import { fork } from 'node:child_process'
 import { unlinkSync } from 'node:fs'
 import { createInterface } from 'node:readline'
-import { options, backgroundFile, defaultName } from './settings.mjs'
+import { options, backgroundFile, backgroundMode, defaultName, localhostName } from './settings.mjs'
 
 async function prompt() {
   const lines = createInterface({ input: process.stdin, output: process.stdout })
-  const answers = []
-  process.stdout.write('What localhost name would you like? [' + defaultName + '] ')
+  let name
+  process.stdout.write(
+    `Which local address would you like? [${defaultName}.localhost]\n` +
+      'Press Enter for the default, or type studio.localhost or a custom name.\n> ',
+  )
   for await (const line of lines) {
-    answers.push(line)
-    if (answers.length === 2) return options(...answers)
-    process.stdout.write('Keep Tiny Coworkers running after you close the terminal? (yes recommended) [y/N] ')
+    if (name) return { name, background: backgroundMode(line) }
+    name = localhostName(line)
+    process.stdout.write(
+      'Run in the foreground or background? [foreground]\n' +
+        'Background keeps collecting reports after you close the terminal (recommended).\n> ',
+    )
   }
   throw new Error('Setup cancelled.')
 }
@@ -40,7 +46,7 @@ async function main(args) {
   if (major < 24 && !(major === 22 && minor >= 15))
     throw new Error('Use Node.js 22 (22.15 or later in that line) or Node.js 24 or newer.')
   if (args.length !== 0 && args.length !== 2)
-    throw new Error('Expected a localhost name and yes or no.')
+    throw new Error('Expected a localhost name and a mode (foreground or background).')
   const { name, background } = args.length ? options(...args) : await prompt()
   if (background) return startBackground(name)
   process.env.TINY_COWORKERS_NAME = name

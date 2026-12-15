@@ -9,7 +9,9 @@ test('setup accepts a single localhost label and requires explicit background co
   assert.deepEqual(options('  my-desk  ', 'n'), { name: 'my-desk', background: false })
   assert.equal(options('a'.repeat(63), 'Y').background, true)
   assert.equal(options('x', 'no').background, false)
-  assert.throws(() => options('studio', 'maybe'), /yes or no/)
+  assert.equal(options('office', ' Foreground ').background, false)
+  assert.equal(options('studio', 'Background').background, true)
+  assert.throws(() => options('studio', 'maybe'), /foreground or background/)
 })
 
 test('setup rejects arbitrary domains, ports and unsafe names', () => {
@@ -29,6 +31,18 @@ test('setup rejects arbitrary domains, ports and unsafe names', () => {
     assert.throws(() => options(value, 'yes'), /localhost name/)
 })
 
+test('interactive setup asks only about the address until a valid name is supplied', () => {
+  const result = spawnSync(process.execPath, ['setup.mjs'], {
+    input: 'outside.example\n',
+    encoding: 'utf8',
+    timeout: 3000,
+  })
+  assert.equal(result.status, 1)
+  assert.match(result.stdout, /office\.localhost.*studio\.localhost/is)
+  assert.doesNotMatch(result.stdout, /foreground|background/i)
+  assert.match(result.stderr, /localhost name/)
+})
+
 test('interactive setup asks exactly twice and refuses an invalid answer before launch', () => {
   const result = spawnSync(process.execPath, ['setup.mjs'], {
     input: 'studio\nmaybe\n',
@@ -37,9 +51,9 @@ test('interactive setup asks exactly twice and refuses an invalid answer before 
   })
   assert.equal(result.status, 1)
   assert.equal(result.stdout.split('?').length - 1, 2)
-  assert.match(result.stdout, /localhost name.*close the terminal/s)
+  assert.match(result.stdout, /office.*studio.*foreground.*background/is)
   assert.match(result.stdout, /recommended/i)
-  assert.match(result.stderr, /yes or no/)
+  assert.match(result.stderr, /foreground or background/)
 })
 
 test('the skill can supply both choices without another prompt', () => {
