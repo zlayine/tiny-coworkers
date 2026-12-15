@@ -138,7 +138,7 @@ export function completions(started) {
   let since = baseline - 1
   let initial = true
   const seen = new Map()
-  return (history, lookup, now) => {
+  return (history, lookup, now, pending) => {
     const rows = history
       .prepare(
         `SELECT thread_id,turn_id,status,completed_at,final_agent_item_id
@@ -157,7 +157,10 @@ export function completions(started) {
       const result = failed
         ? null
         : getResult.get(row.thread_id, row.turn_id, row.final_agent_item_id)
-      if (!failed && !result && now - row.completed_at * 1000 < 6000) continue
+      if (!failed && !result && now - row.completed_at * 1000 < 6000) {
+        pending?.add(key)
+        continue
+      }
       const { name, nickname, project } = describe(info)
       finished.push({
         key,

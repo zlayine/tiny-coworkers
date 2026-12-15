@@ -64,7 +64,9 @@ export function discover(history, state, now, collect) {
     delete agent.thread
     delete agent.parent
   }
-  return { agents, stale, unavailable, finished: collect?.(history, lookup, now) ?? [] }
+  const pending = new Set()
+  const finished = collect?.(history, lookup, now, pending) ?? []
+  return { agents, stale, unavailable, finished, pending }
 }
 
 // Open short-lived, read-only handles so a failed or replaced store can recover.

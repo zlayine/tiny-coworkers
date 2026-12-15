@@ -205,3 +205,17 @@ test('mark all reads only the displayed queue, preserving new results and reject
   assert.equal(queue.ack('through:' + newest.id), true)
   assert.deepEqual(inbox(file).list(), [])
 })
+
+test('a confirmed turn can walk out before its final message is ready', (t) => {
+  const db = new DatabaseSync(':memory:')
+  t.after(() => db.close())
+  db.exec(`CREATE TABLE thread_turns(thread_id,turn_id,status,completed_at,final_agent_item_id);
+    CREATE TABLE thread_items(thread_id,turn_id,item_id,item_type,item_json);
+    INSERT INTO thread_turns VALUES('thread','a','completed',101,'msg'), ('thread','b','interrupted',101,NULL)`)
+  const lookup = { get: () => ({ role: 'Agent' }) }
+  const collect = completions(100000)
+  const pending = new Set()
+  assert.deepEqual(collect(db, lookup, 102000, pending), [])
+  assert.deepEqual([...pending], ['thread/a'])
+  assert.equal(collect(db, lookup, 108000).length, 1)
+})

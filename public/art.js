@@ -162,6 +162,55 @@ function person(i, frame) {
   rect(32, 41 - hand, 10, 2, shirt)
   round(43, 37 - hand, 7, 5, skin, 1)
 }
+// Side view, with the same head, clothes and shoes as the seated sprite.
+function stride(i, rise, phase) {
+  const [, , skin, , shirt, accent] = outfits[i]
+  const swing = Math.sin(phase)
+  const bend = Math.round(8 * (1 - rise))
+  const bob = Math.round(2 * Math.abs(swing))
+  for (const side of [-1, 1]) {
+    const step = Math.round(side * swing * 8)
+    const lift = Math.round(Math.max(0, side * Math.cos(phase)) * 4 * Math.abs(swing))
+    const hip = 30 + side * 3
+    const knee = hip + bend + Math.round(step / 2)
+    const foot = hip + bend + step
+    round(hip, 45 + bend - bob, 9, 11, ink)
+    round(knee, 51, 9, 10 - lift, ink)
+    rect(knee + 1, 52, 7, 8 - lift, navy)
+    round(foot, 59 - lift, 13, 7, ink)
+    rect(foot + 2, 62 - lift, 9, 2, cream)
+  }
+  at(0, bend - bob, () => {
+    round(23, 29, 22, 22, ink, 4)
+    round(24, 30, 20, 19, shirt, 4)
+    rect(29, 32, 13, 9, accent)
+    const hand = 27 + bend - Math.round(swing * 7)
+    round(27, 35, 9, 10, ink)
+    round(hand, 42, 9, 10, ink)
+    rect(28, 36, 7, 7, accent)
+    rect(hand + 1, 43, 7, 4, shirt)
+    rect(hand + 2, 47, 5, 4, skin)
+    head(i, false)
+  })
+}
+export function walker(i) {
+  const el = canvas(54, 80)
+  return {
+    el,
+    draw(rise, direction, phase) {
+      ctx = el.getContext('2d')
+      ctx.clearRect(0, 0, 54, 80)
+      round(7, 72, 40, 7, '#54364842', 3)
+      ctx.save()
+      ctx.translate(27, 8)
+      ctx.scale(direction, 1)
+      ctx.translate(-34, 0)
+      if (rise === 0) at(0, 6, () => person(i, 0))
+      else stride(i, rise, phase)
+      ctx.restore()
+    },
+  }
+}
 function plant(x, y) {
   rect(x + 5, y + 3, 2, 8, '#285447')
   for (const [a, b, c] of [

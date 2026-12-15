@@ -57,3 +57,25 @@ test('history follows an overflow agent to its desk and clears on departure', ()
   agents.push({ key: 13, activityHistory: [] })
   assert.deepEqual(poll().seats[0].activityHistory, [])
 })
+
+test('only confirmed exits of seated turns reach the browser, briefly and without private keys', () => {
+  const poll = office()
+  const agents = Array.from({ length: 14 }, (_, i) => ({ key: 'private-turn-' + i }))
+  const before = poll({ agents }, 100)
+  const after = poll(
+    {
+      agents: agents.slice(3, 13),
+      finished: [agents[1], agents[13]],
+      pending: new Set([agents[2].key]),
+      stale: 1,
+    },
+    200,
+  )
+  assert.deepEqual(after.departures, [before.seats[1].id, before.seats[2].id])
+  assert.equal(after.seats[0].id, before.overflow[0].id)
+  assert.equal(after.seats[1], null)
+  assert.ok(after.departures.every(Number.isInteger))
+  // A background refresh can occur between two browser polls.
+  assert.deepEqual(poll({ agents: [] }, 3100).departures, after.departures)
+  assert.deepEqual(poll({ agents: [] }, 13000).departures, [])
+})

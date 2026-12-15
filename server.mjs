@@ -13,12 +13,12 @@ const allocate = office()
 const revision = Date.now().toString(36)
 const collectNew = completions(Date.now())
 let restored = false
-function collect(history, lookup, now) {
+function collect(history, lookup, now, pending) {
   if (!restored) {
     updates.recover(history)
     restored = true
   }
-  return collectNew(history, lookup, now)
+  return collectNew(history, lookup, now, pending)
 }
 mkdirSync(new URL('./work/', import.meta.url), { recursive: true, mode: 0o700 })
 const updates = inbox(fileURLToPath(new URL('./work/office-updates.json', import.meta.url)))

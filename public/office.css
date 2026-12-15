@@ -658,11 +658,21 @@ main:not(.list) .progress::after {
 .who {
   padding-right: 18px;
 }
+#departures,
 #pets {
   position: absolute;
   inset: 0;
   pointer-events: none;
   overflow: hidden;
+}
+#departures {
+  z-index: 2;
+}
+#departures canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: top left;
 }
 .pet {
   position: absolute;

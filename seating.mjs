@@ -7,7 +7,7 @@ export function office() {
   // A final message may be recorded a few seconds after a desk clears.
   const departing = new Map()
   let seats = Array(12).fill(null)
-  return ({ agents, stale, unavailable, finished = [] }, now) => {
+  return ({ agents, stale, unavailable, finished = [], pending }, now) => {
     for (const [key, item] of departing) if (now >= item.expires) departing.delete(key)
     const reports = finished.map((report) => {
       const agent = people.get(report.key)
@@ -22,7 +22,9 @@ export function office() {
     const groups = new Set(agents.map((a) => a.group))
     for (const [key, person] of people) {
       if (incoming.has(key)) continue
-      departing.set(key, { avatar: person.avatar, expires: now + 12000 })
+      const ended = pending?.has(key) || finished.some((item) => item.key === key)
+      const exit = ended && seats.includes(key) ? person.id : null
+      departing.set(key, { avatar: person.avatar, exit, expires: now + 12000 })
       people.delete(key)
     }
     for (const group of projects.keys()) if (!groups.has(group)) projects.delete(group)
@@ -69,6 +71,7 @@ export function office() {
       stale,
       unavailable,
       finished: reports,
+      departures: [...departing.values()].map((item) => item.exit).filter(Boolean),
       seats: seats.map((key) => people.get(key) ?? null),
       overflow: waiting.map((key) => people.get(key)),
     }

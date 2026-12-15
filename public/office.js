@@ -1,4 +1,4 @@
-import { station, decorate, standing, setLight } from './art.js'
+import { station, decorate, standing, setLight, walker } from './art.js'
 
 const $ = (selector) => document.querySelector(selector)
 const dialog = $('#task')
@@ -343,10 +343,47 @@ const desks = Array.from({ length: capacity }, (_, index) => {
   $('section').append(el)
   return { el, sprite, scene, light }
 })
+const departures = $('#departures')
+function walkOut(desk) {
+  if (reduced.matches || document.hidden || $('main').classList.contains('list')) return
+  const { el, draw } = walker(desk.agent.avatar)
+  const seat = desk.el.getBoundingClientRect()
+  const room = departures.getBoundingClientRect()
+  const direction = seat.left + seat.width / 2 < room.left + room.width / 2 ? -1 : 1
+  const start = performance.now()
+  departures.append(el)
+  function step(now) {
+    const sprite = desk.sprite.el.getBoundingClientRect()
+    if (!sprite.width || reduced.matches || document.hidden || !el.isConnected) {
+      el.remove()
+      return
+    }
+    const bounds = departures.getBoundingClientRect()
+    const scale = sprite.width / 110
+    const origin = sprite.left - bounds.left + 34 * scale
+    const edge = direction < 0 ? -30 * scale : bounds.width + 30 * scale
+    const elapsed = now - start
+    const rise = Math.min(1, Math.max(0, (elapsed - 60) / 310))
+    const distance = Math.abs(edge - origin)
+    const duration = Math.min(2200, Math.max(900, distance * 4))
+    const progress = Math.max(0, (elapsed - 460) / duration)
+    if (progress >= 1) {
+      el.remove()
+      return
+    }
+    const x = origin + (edge - origin) * progress - 27 * scale
+    const y = sprite.bottom - bounds.top - 78 * scale
+    el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) scale(${scale})`
+    draw(rise, rise < 1 ? 1 : direction, progress * duration * 0.015)
+    requestAnimationFrame(step)
+  }
+  step(start)
+}
 function seat(desk, agent) {
   const old = desk.agent
   const changed = old?.id !== agent?.id
   if (!changed && !agent) return false
+  if (changed && old && snapshot?.departures?.includes(old.id)) walkOut(desk)
   const { el, sprite } = desk
   desk.agent = agent
   if (changed) el.querySelector('.label')?.remove()
@@ -423,6 +460,7 @@ function applyLamp() {
   updateSky(snapshot?.sky)
 }
 function render() {
+  if (!snapshot) departures.replaceChildren()
   updateSky(snapshot?.sky)
   if (!snapshot) {
     $('#local-time').textContent = ''
@@ -494,6 +532,7 @@ async function poll() {
 }
 for (const id of ['floor', 'list']) {
   $('#' + id).onclick = () => {
+    if (id === 'list') departures.replaceChildren()
     $('main').classList.toggle('list', id === 'list')
     for (const button of document.querySelectorAll('.switch button'))
       button.setAttribute('aria-pressed', button.id === id)
