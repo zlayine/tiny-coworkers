@@ -50,6 +50,38 @@ function card(update) {
   button.onclick = () => openReport(update)
   return button
 }
+const reports = $('#reports')
+const compactReports = matchMedia('(max-width: 680px)')
+function reportIndex() {
+  if (!compactReports.matches || !reports.clientWidth) return 0
+  return Math.max(0, Math.round(reports.scrollLeft / reports.clientWidth))
+}
+function updatePosition() {
+  const total = unread.length
+  const paged = compactReports.matches && total > 1
+  $('#previous').hidden = $('#next').hidden = !paged
+  const position = Math.min(total, reportIndex() + 1)
+  const count = paged ? position + ' / ' + total : String(total)
+  const badge = $('#unread')
+  if (badge.textContent === count) return
+  badge.textContent = count
+  badge.setAttribute(
+    'aria-label',
+    paged ? 'Result ' + position + ' of ' + total + ' unread' : total + ' unread',
+  )
+  $('#previous').setAttribute('aria-disabled', String(position <= 1))
+  $('#next').setAttribute('aria-disabled', String(position >= total))
+}
+function moveResult(step) {
+  const index = reportIndex() + step
+  if (reports.children[index]) reports.scrollLeft = index * reports.clientWidth
+}
+$('#previous').onclick = () => moveResult(-1)
+$('#next').onclick = () => moveResult(1)
+reports.onscroll = () => {
+  if (compactReports.matches) updatePosition()
+}
+compactReports.onchange = updatePosition
 function renderUpdates(updates) {
   if (confirming) return
   unread = updates
@@ -64,13 +96,11 @@ function renderUpdates(updates) {
     if (cards.has(update.id)) continue
     const button = card(update)
     cards.set(update.id, button)
-    $('#reports').prepend(button)
+    reports.prepend(button)
   }
-  const count = String(updates.length)
-  if ($('#unread').textContent !== count) $('#unread').textContent = count
-  $('#unread').setAttribute('aria-label', count + ' unread')
   if (!updates.length) $('#all-error').textContent = ''
   showSidebar()
+  updatePosition()
 }
 const lamp = $('#lamp')
 let collapsed = false
@@ -122,7 +152,7 @@ async function acknowledge(all) {
   error.textContent = ''
   confirming = true
   $('#ack').disabled = $('#ack-all').disabled = true
-  $('#reports').inert = true
+  reports.inert = true
   try {
     const response = await fetch('/ack', {
       method: 'POST',
@@ -133,13 +163,16 @@ async function acknowledge(all) {
     confirming = false
     lastAcknowledged++
     renderUpdates(all ? [] : unread.filter((item) => item.id !== id))
-    $('#reports').inert = false
-    if (!report.open) ($('#reports button') || $('#live')).focus({ preventScroll: true })
+    reports.inert = false
+    if (!report.open) {
+      const target = reports.children[reportIndex()] ?? $('#live')
+      target.focus()
+    }
   } catch {
     if (all || chosen === id) error.textContent = 'Could not mark as read. Please try again.'
   } finally {
     confirming = false
-    $('#reports').inert = false
+    reports.inert = false
     $('#ack').disabled = $('#ack-all').disabled = false
     if (all) poll()
   }

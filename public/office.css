@@ -342,8 +342,6 @@ dialog a {
   .label {
     padding: 8px;
   }
-}
-@media (max-width: 850px) {
   header {
     padding-inline: 2%;
   }
@@ -356,9 +354,6 @@ dialog a {
   .brand img {
     width: 32px;
   }
-  section {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
   .controls {
     gap: 14px;
   }
@@ -366,11 +361,14 @@ dialog a {
     font-size: 16px;
   }
 }
-@media (max-width: 680px) {
+@media (max-width: 850px) {
+  section {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 800px) {
   :root {
     --bar: 108px;
-    --row: 191px;
-    --wall: 85px;
   }
   header {
     display: grid;
@@ -393,6 +391,11 @@ dialog a {
   }
   .summary b {
     font-size: 26px;
+  }
+}
+@media (max-width: 680px) {
+  :root {
+    --wall: 85px;
   }
   section {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -585,7 +588,7 @@ main:not(.list) .progress::after {
 .pet:focus-visible {
   outline-offset: -3px;
 }
-@media (max-width: 680px) {
+@media (max-width: 800px) {
   #extra {
     position: absolute;
     left: 48%;
@@ -798,7 +801,15 @@ dialog h2,
   font-size: 13px;
   font-weight: 750;
 }
+.report-strip {
+  display: flex;
+  min-height: 0;
+}
+.report-strip > button {
+  display: none;
+}
 #reports {
+  flex: 1;
   padding: 16px 12px;
   min-height: 0;
   overflow-y: auto;
@@ -1021,6 +1032,46 @@ dialog h2,
     font-size: 11px;
   }
 }
+@media (max-width: 389px) {
+  header:has(#reopen:not([hidden])) .brand img {
+    display: none;
+  }
+  h1 {
+    font-size: clamp(15px, 4.8vw, 18px);
+  }
+  .switch button {
+    width: 34px;
+  }
+}
+@media (max-width: 680px) {
+  .report-strip > button:not([hidden]) {
+    display: block;
+    width: 36px;
+    font:
+      bold 28px system-ui,
+      sans-serif;
+  }
+  .report-strip > button[aria-disabled='true'] {
+    cursor: default;
+    opacity: 0.35;
+  }
+  #reports {
+    padding-inline: 0;
+    scroll-snap-type: x mandatory;
+    gap: 0;
+  }
+  .arrival {
+    width: 100%;
+    padding: 0 6px;
+    scroll-snap-align: start;
+  }
+  .arrival:focus-visible {
+    outline-offset: -3px;
+  }
+  .speech b {
+    -webkit-line-clamp: 2;
+  }
+}
 
 .now {
   text-align: center;
@@ -1059,7 +1110,7 @@ dialog h2,
   color: var(--ink);
   padding: 7px;
 }
-@media (max-width: 680px) {
+@media (max-width: 800px) {
   #local-time {
     display: none;
   }
