@@ -142,7 +142,7 @@ function chair(active, i) {
   rect(x + 12, 39, 12, 2, ink)
 }
 function person(i, frame) {
-  const [, , skin, , shirt, accent] = outfits[i]
+  const [, , , , shirt, accent] = outfits[i]
   round(24, 41, 24, 9, ink)
   rect(39, 46, 9, 11, ink)
   rect(40, 45, 6, 9, navy)
@@ -156,6 +156,9 @@ function person(i, frame) {
   ctx.translate(0, frame % 8 < 4 ? 0 : 1)
   head(i, frame % 23 === 3)
   ctx.restore()
+}
+function typing(i, frame) {
+  const [, , skin, , shirt, accent] = outfits[i]
   const hand = frame % 3 === 1 ? 1 : 0
   round(30, 36 - hand, 19, 8, ink)
   round(31, 37 - hand, 12, 6, accent, 1)
@@ -205,7 +208,11 @@ export function walker(i) {
       ctx.translate(27, 8)
       ctx.scale(direction, 1)
       ctx.translate(-34, 0)
-      if (rise === 0) at(0, 6, () => person(i, 0))
+      if (rise === 0)
+        at(0, 6, () => {
+          person(i, 0)
+          typing(i, 0)
+        })
       else stride(i, rise, phase)
       ctx.restore()
     },
@@ -403,8 +410,10 @@ export function station(i) {
       round(5, 53, 96, 9, '#9e4c373d', 4)
       round(12, 56, 83, 5, '#9e4c3730', 2)
       chair(active, i)
+      const pose = active && frame + agent.avatar * 7
+      if (active) person(agent.avatar, pose)
       desk(i, active, frame)
-      if (active) person(agent.avatar, frame + agent.avatar * 7)
+      if (active) typing(agent.avatar, pose)
       if (night && active) {
         ctx.globalCompositeOperation = 'screen'
         glow(35, 0, 29, lamps[lamp][1] + '6a')

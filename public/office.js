@@ -371,9 +371,12 @@ function walkOut(desk) {
       el.remove()
       return
     }
-    const x = origin + (edge - origin) * progress - 27 * scale
-    const y = sprite.bottom - bounds.top - 78 * scale
-    el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) scale(${scale})`
+    // Step back into the aisle before crossing behind the other stations.
+    const back = Math.min(1, Math.max(0, (elapsed - 310) / 300))
+    const size = scale * (1 - 0.12 * back)
+    const x = origin + (edge - origin) * progress - 27 * size
+    const y = sprite.bottom - bounds.top - (4 + 15 * back) * scale - 74 * size
+    el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) scale(${size})`
     draw(rise, rise < 1 ? 1 : direction, progress * duration * 0.015)
     requestAnimationFrame(step)
   }

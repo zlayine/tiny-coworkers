@@ -666,7 +666,8 @@ main:not(.list) .progress::after {
   overflow: hidden;
 }
 #departures {
-  z-index: 2;
+  /* Above the floor, behind the desks and their occupants. */
+  z-index: 0;
 }
 #departures canvas {
   position: absolute;
