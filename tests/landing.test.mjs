@@ -23,15 +23,16 @@ test('the Pages bundle stays separate from the private dashboard and works at a 
   }
 })
 
-test('the install link points directly to the packaged Codex skill', () => {
+test('copy provides only the install request and the packaged skill URL', () => {
   const html = readFileSync(new URL('./docs/index.html', root), 'utf8')
-  const link = html.match(/<textarea\b[^>]*>([^<]*)<\/textarea>/)?.[1]
+  const prompt = html.match(/<textarea\b[^>]*>([^<]*)<\/textarea>/)?.[1]
   const path = 'skills/tiny-coworkers/SKILL.md'
-  assert.equal(link, 'https://raw.githubusercontent.com/zlayine/tiny-coworkers/main/' + path)
+  assert.equal(prompt, 'Install this skill https://raw.githubusercontent.com/zlayine/tiny-coworkers/main/' + path)
   assert.ok(readFileSync(new URL(path, root), 'utf8').startsWith('---\n'))
 })
 
-test('the landing page shows the supported Node releases before copying', () => {
+test('the landing page keeps runtime requirements out of the copy instructions', () => {
   const html = readFileSync(new URL('./docs/index.html', root), 'utf8')
-  assert.match(html, /Node\.js 22\.15.*24\+/)
+  assert.doesNotMatch(html, /Node\.js/i)
+  assert.match(html, />Paste into Codex or Claude</)
 })

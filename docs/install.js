@@ -1,18 +1,15 @@
 const button = document.querySelector('#copy')
-const hint = document.querySelector('#hint')
-const link = document.querySelector('textarea')
-const instructions = hint.textContent
+const label = button.querySelector('span')
+const install = document.querySelector('textarea')
 button.onclick = async () => {
   try {
-    await navigator.clipboard.writeText(link.value)
-    link.hidden = true
-    button.querySelector('span').textContent = 'Link copied!'
-    hint.textContent = instructions
+    await navigator.clipboard.writeText(install.value)
+    install.hidden = true
+    label.textContent = 'Link copied!'
   } catch {
-    link.hidden = false
-    link.focus()
-    link.select()
-    button.querySelector('span').textContent = 'Copy skill link'
-    hint.textContent = 'Copy the selected link and paste it into Codex'
+    install.hidden = false
+    install.focus()
+    install.select()
+    label.textContent = 'Copy skill link'
   }
 }

@@ -19,15 +19,12 @@
     <main>
       <h1><canvas id="wordmark" aria-hidden="true"></canvas><span>Tiny Coworkers</span></h1>
       <p>A pixel office for your Codex agents.</p>
-      <button id="copy">
+      <button id="copy" aria-live="polite">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6V3H3v13h3M9 9h12v12H9z" /></svg>
         <span>Copy skill link</span>
       </button>
-      <small>
-        <span id="hint" role="status">Paste into Codex with “Install this skill”</span>
-        <br />Node.js 22.15+ (22.x) or 24+
-      </small>
-      <textarea hidden readonly aria-label="Skill link">https://raw.githubusercontent.com/zlayine/tiny-coworkers/main/skills/tiny-coworkers/SKILL.md</textarea>
+      <small>Paste into Codex or Claude</small>
+      <textarea hidden readonly aria-label="Install prompt">Install this skill https://raw.githubusercontent.com/zlayine/tiny-coworkers/main/skills/tiny-coworkers/SKILL.md</textarea>
     </main>
   </body>
 </html>
