@@ -47,7 +47,7 @@ The choices apply to this run. To reuse them without prompts, run `npm run setup
 | --- | --- |
 | **Desks** | Each active turn gets a coworker. Cards show the latest action. Select a coworker to see up to 20 recognized actions from the current turn, newest first, with local times when available. The desk clears when the coworker leaves. Details also include the project, branch and parent thread when available. |
 | **List** | See everyone at once, including agents waiting for one of the twelve desks. |
-| **Finished** | Select a standing coworker for a short result and the filtered activity history for that completed or failed turn. Close the panel to keep them unread, or mark them as read across local tabs. |
+| **Finished** | Each card shows how long ago the turn ended at the top left. Hover for the exact time. Select a standing coworker for a short result and the filtered activity history for that completed or failed turn. Close the panel to keep them unread, or mark them as read across local tabs. |
 | **Live** | Check sync status, coverage and local sunlight. |
 | **Settings** | Adjust the lighting, choose a default night light or change display preferences. After sunset, select a floating light to change it for one coworker. |
 | **Cats** | Click a cat or focus it and press Enter or Space to send it for a walk. The office respects reduced motion settings. |

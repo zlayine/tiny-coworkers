@@ -46,15 +46,16 @@ function openReport(update) {
 function card(update) {
   const button = document.createElement('button')
   button.className = 'arrival'
-  button.innerHTML =
-    '<span class="speech"><span class="who"></span><b></b><span class="excerpt"></span></span>'
+  button.innerHTML = `
+    <span class="speech">
+      <span class="finished-meta"><time></time><span class="who"></span></span>
+      <b></b><span class="excerpt"></span>
+    </span>`
   button.prepend(standing(update.avatar))
   button.querySelector('.who').textContent = update.nickname || update.workspace || update.role
-  const time = new Date(update.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  updateActivityTime(button.querySelector('time'), update.at)
   button.querySelector('b').textContent =
-    update.name === 'Task title unavailable' && !update.parentTitle
-      ? update.outcome + ' · ' + time
-      : subject(update)
+    update.name === 'Task title unavailable' && !update.parentTitle ? update.outcome : subject(update)
   button.querySelector('.excerpt').textContent = summary(update)
   button.onclick = () => openReport(update)
   return button
@@ -95,6 +96,7 @@ function renderUpdates(updates) {
   if (confirming) return
   unread = updates
   if (report.open) refreshAges(report)
+  refreshAges(reports)
   for (const [id, button] of cards) {
     if (!updates.some((item) => item.id === id)) {
       button.remove()
