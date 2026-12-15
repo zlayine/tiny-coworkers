@@ -1,5 +1,5 @@
 import { progress } from './progress.mjs'
-import { commandEvent, fileAction } from './activity.mjs'
+import { commandAction, fileAction } from './activity.mjs'
 
 // Only the dedicated name field is eligible. Codex's "title" may contain the prompt.
 const sensitive =
@@ -86,35 +86,17 @@ function activityEvent(item) {
     return label ? { label, update: true, at } : null
   }
   if (item.item_type === 'commandExecution') {
-    const event = commandEvent(item, done, fileCommands.get(item.action)?.[index])
-    return event && { ...event, at }
+    const label = commandAction(item, done) ?? fileCommands.get(item.action)?.[index]
+    return label ? { label, at } : null
   }
   if (item.item_type === 'fileChange') return { label: fileAction(item, done) ?? fallback, at }
   const label = tools.get(item.action)?.[index] ?? fallback
   return label ? { label, at } : null
 }
 function story(events) {
-  // A progress note describes the work. Attach the most recent observed
-  // action since that note, without inferring why a command was issued.
-  const notes = []
-  let action
-  for (const event of events) {
-    if (!event.update) {
-      action ??= event
-      continue
-    }
-    if (event.label !== notes.at(-1)?.label) notes.push(action ? { ...event, action } : event)
-    action = undefined
-  }
-  if (notes.length) return notes.slice(0, 20)
-  return events
-    .filter((event, i) => {
-      const last = events[i - 1]
-      return (
-        event.label !== last?.label || event.tool !== last.tool || event.exitCode !== last.exitCode
-      )
-    })
-    .slice(0, 20)
+  const notes = events.filter((event) => event.update)
+  const entries = notes.length ? notes : events
+  return entries.filter((event, i) => event.label !== entries[i - 1]?.label).slice(0, 20)
 }
 export function recentActivity(history) {
   const lookup = history.prepare(`SELECT item_type,started_at_ms,completed_at_ms,
@@ -125,7 +107,6 @@ export function recentActivity(history) {
  CASE WHEN item_type='commandExecution' THEN substr(coalesce(json_extract(data,'$.commandActions[0].command'),json_extract(data,'$.command')),1,512) END AS command,
  CASE item_type WHEN 'commandExecution' THEN substr(json_extract(data,'$.commandActions[0].name'),1,128)
  WHEN 'fileChange' THEN substr(json_extract(data,'$.changes[0].path'),-128) END AS path,
- json_extract(data,'$.durationMs') AS duration, json_extract(data,'$.exitCode') AS code,
  json_array_length(data,'$.changes') AS total, json_extract(data,'$.changes[0].kind.type') AS kind
  FROM (SELECT item_type,started_at_ms,completed_at_ms,
  CASE WHEN item_type IN ('commandExecution','fileChange','mcpToolCall','agentMessage') AND json_valid(item_json) THEN item_json END AS data
@@ -141,7 +122,7 @@ export function recentActivity(history) {
     const latest = activityHistory[0]
     return {
       activity: latest?.label ?? null,
-      activityAt: latest?.at,
+      activityAt: latest ? latest.at : turn.started_at * 1000,
       activityHistory,
     }
   }

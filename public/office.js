@@ -188,46 +188,31 @@ const agents = () => (snapshot ? [...snapshot.seats.filter(Boolean), ...snapshot
 
 const historyList = $('#history')
 let displayedHistory
-function activityRow({ label, at, update, action, tool, durationMs, exitCode }) {
+function activityDate(at) {
+  return Number.isFinite(at) && Number.isFinite(new Date(at).getTime())
+    ? new Date(at).toLocaleDateString([], { month: 'short', day: 'numeric' })
+    : ''
+}
+function activityRow({ label, at }) {
   const row = document.createElement('li')
   const description = document.createElement('span')
   description.textContent = label
-  const info = update ? [action?.label, action?.tool] : [tool]
-  if (Number.isFinite(durationMs))
-    info.push(durationMs < 1000 ? durationMs + ' ms' : (durationMs / 1000).toFixed(1) + ' s')
-  if (Number.isInteger(exitCode)) info.push('Exit ' + exitCode)
-  const detail = info.filter(Boolean).join(' · ')
-  if (detail) {
-    const note = document.createElement('small')
-    note.textContent = detail
-    description.append(note)
-  }
   const time = document.createElement('time')
-  const date = new Date(at)
-  if (Number.isFinite(at) && Number.isFinite(date.getTime())) {
-    time.dateTime = date.toISOString()
-    time.title = date.toLocaleString()
-    time.textContent = date.toLocaleTimeString()
-  }
-  if (update) {
-    row.className = 'update'
-    row.append(time, description)
-  } else row.append(description, time)
+  time.textContent = activityDate(at)
+  if (time.textContent) time.dateTime = new Date(at).toISOString()
+  row.append(description, time)
   return row
 }
 function showHistory(agent) {
-  const events =
-    agent.activityHistory ??
-    (agent.activity ? [{ label: agent.activity, at: agent.activityAt }] : [])
+  const events = agent.activityHistory?.length
+    ? agent.activityHistory
+    : [{ label: recent(agent), at: agent.activityAt }]
   const signature = JSON.stringify(events)
   if (signature === displayedHistory) return
   displayedHistory = signature
   $('#activity').hidden = false
   $('#history-title').textContent = events[0]?.update ? 'Agent updates' : 'Activity history'
-  $('#history-scope').textContent = events.length
-    ? 'This turn · Newest first'
-    : 'No progress update yet'
-  historyList.hidden = !events.length
+  $('#history-scope').textContent = 'This turn · Newest first'
   historyList.replaceChildren(...events.map(activityRow))
 }
 function clearDetails() {
@@ -253,7 +238,7 @@ function updateDetails() {
     $('#details').textContent =
       checked +
       missing +
-      'Tiny Coworkers checks local Codex turns every 2 seconds, including standalone tasks and recorded subagents. Cloud-only ChatGPT agents are not visible. Turns without an update for 10 minutes are excluded. Names describe the thread. Agent updates are short, filtered sentences from this turn. When none are available, the timeline shows recognized actions. Exit codes refer to the whole command. A branch can cover other work. Finished turns leave filtered local previews until you mark them read. Select a cat to send it for a walk.'
+      'Tiny Coworkers checks local Codex turns every 2 seconds, including standalone tasks and recorded subagents. Cloud-only ChatGPT agents are not visible. Turns without an update for 10 minutes are excluded. Names describe the thread. Agent updates are short, filtered sentences from this turn. When none are available, the timeline shows recognized actions. A branch can cover other work. Finished turns leave filtered local previews until you mark them read. Select a cat to send it for a walk.'
     return
   }
   const agent = agents().find((a) => a.id === selectedId)
@@ -282,10 +267,7 @@ function subject(agent) {
   return agent.name
 }
 function recent(agent) {
-  if (agent.activity) return agent.activity
-  if (agent.branch && /^(?:new voice chat|task title unavailable)$/i.test(agent.name))
-    return 'Branch · ' + agent.branch.split('/').at(-1)
-  return 'Activity unavailable'
+  return agent.activity || 'Started working'
 }
 function inspect(id) {
   selectedId = id
@@ -325,9 +307,7 @@ function label(container, agent) {
       : agent.role !== 'Agent' && agent.role,
     agent.parentTitle && agent.name !== 'Task title unavailable' && 'Parent · ' + agent.parentTitle,
     agent.branch && 'Branch · ' + agent.branch,
-    (agent.activityHistory?.[0]?.update ? 'Update · ' : 'Latest · ') +
-      (agent.activity ?? 'Activity unavailable') +
-      (agent.activityAt ? ' · ' + new Date(agent.activityAt).toLocaleTimeString() : ''),
+    [recent(agent), activityDate(agent.activityAt)].filter(Boolean).join(' · '),
   ]
     .filter(Boolean)
     .join('\n')
@@ -358,60 +338,81 @@ const desks = Array.from({ length: capacity }, (_, index) => {
   return { el, sprite, scene, light }
 })
 const departures = $('#departures')
-function walkOut(desk) {
+function arrivalDelay(seat, room, arrivals) {
+  // Let coworkers walking farther into the same aisle pass first.
+  const center = room.left + room.width / 2
+  const offset = seat.left + seat.width / 2 - center
+  return arrivals.filter((other) => {
+    const next = other.left + other.width / 2 - center
+    return other.top === seat.top && next * offset > 0 && Math.abs(next) < Math.abs(offset)
+  }).length * 420
+}
+function walk(desk, agent, arrivals) {
+  const entering = Boolean(arrivals)
   if (reduced.matches || document.hidden || $('main').classList.contains('list')) return
-  const { el, draw } = walker(desk.agent.avatar)
+  const { el, draw } = walker(agent.avatar)
+  if (entering) desk.entry = el
   const seat = desk.el.getBoundingClientRect()
   const room = departures.getBoundingClientRect()
   const direction = seat.left + seat.width / 2 < room.left + room.width / 2 ? -1 : 1
-  const start = performance.now()
+  const start = performance.now() + (entering ? arrivalDelay(seat, room, arrivals) : 0)
   departures.append(el)
+  function finish() {
+    el.remove()
+    if (desk.entry !== el) return
+    desk.entry = null
+    paintDesk(desk)
+  }
   function step(now) {
     const sprite = desk.sprite.el.getBoundingClientRect()
-    if (!sprite.width || reduced.matches || document.hidden || !el.isConnected) {
-      el.remove()
-      return
-    }
+    if (!sprite.width || reduced.matches || document.hidden || !el.isConnected) return finish()
     const bounds = departures.getBoundingClientRect()
     const scale = sprite.width / 110
     const origin = sprite.left - bounds.left + 34 * scale
     const edge = direction < 0 ? -30 * scale : bounds.width + 30 * scale
-    const elapsed = now - start
+    const duration = Math.min(2200, Math.max(900, Math.abs(edge - origin) * 4))
+    // Reverse the same path for arrivals, then settle into the chair.
+    const age = Math.max(0, now - start)
+    const elapsed = entering ? duration + 460 - age : age
+    if (elapsed < 0 || elapsed > duration + 460) return finish()
     const rise = Math.min(1, Math.max(0, (elapsed - 60) / 310))
-    const distance = Math.abs(edge - origin)
-    const duration = Math.min(2200, Math.max(900, distance * 4))
     const progress = Math.max(0, (elapsed - 460) / duration)
-    if (progress >= 1) {
-      el.remove()
-      return
-    }
     // Step back into the aisle before crossing behind the other stations.
     const back = Math.min(1, Math.max(0, (elapsed - 310) / 300))
     const size = scale * (1 - 0.12 * back)
     const x = origin + (edge - origin) * progress - 27 * size
     const y = sprite.bottom - bounds.top - (4 + 15 * back) * scale - 74 * size
     el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) scale(${size})`
-    draw(rise, rise < 1 ? 1 : direction, progress * duration * 0.015)
+    const facing = entering ? -direction : direction
+    draw(rise, rise < 1 ? 1 : facing, progress * duration * (entering ? -0.015 : 0.015))
     requestAnimationFrame(step)
   }
   step(start)
 }
-function seat(desk, agent) {
+function paintDesk(desk) {
+  if (!desk.entry && desk.agent && snapshot.sky?.altitude < 0) {
+    if (!desk.light.isConnected) desk.scene.append(desk.light)
+  } else desk.light.remove()
+  desk.sprite.draw(desk.entry ? null : desk.agent, frame)
+}
+function seat(desk, agent, arrivals) {
   const old = desk.agent
   const changed = old?.id !== agent?.id
   if (!changed && !agent) return false
-  if (changed && old && snapshot?.departures?.includes(old.id)) walkOut(desk)
-  const { el, sprite } = desk
+  if (changed) {
+    if (desk.entry) {
+      desk.entry.remove()
+      desk.entry = null
+    } else if (old && snapshot?.departures?.includes(old.id)) walk(desk, old)
+    desk.el.querySelector('.label')?.remove()
+    if (arrivals) walk(desk, agent, arrivals)
+  }
   desk.agent = agent
-  if (changed) el.querySelector('.label')?.remove()
   if (agent) {
-    el.dataset.state = 'working'
-    label(el, agent)
-  } else delete el.dataset.state
-  if (agent && snapshot.sky?.altitude < 0) {
-    if (!desk.light.isConnected) desk.scene.append(desk.light)
-  } else desk.light.remove()
-  if (changed) sprite.draw(agent, frame)
+    desk.el.dataset.state = 'working'
+    label(desk.el, agent)
+  } else delete desk.el.dataset.state
+  if (changed) paintDesk(desk)
   return changed
 }
 const extraRows = new Map()
@@ -462,7 +463,7 @@ function updateSky(sky) {
   lastSky = signature
   setLight(sky, lamp.value)
   for (const desk of desks) {
-    desk.sprite.draw(desk.agent, frame)
+    paintDesk(desk)
     desk.light.title = 'Switch all desks to ' + nextLight().text
     desk.light.setAttribute(
       'aria-label',
@@ -476,7 +477,7 @@ function applyLamp() {
   remember('office.lamp', lamp.value)
   updateSky(snapshot?.sky)
 }
-function render() {
+function render(previous) {
   if (!snapshot) departures.replaceChildren()
   updateSky(snapshot?.sky)
   if (!snapshot) {
@@ -484,7 +485,13 @@ function render() {
     $('#sun-info').textContent = 'Local lighting unavailable'
   }
   if (dialog.open) updateDetails()
-  const changes = desks.map((desk, i) => seat(desk, snapshot?.seats[i]))
+  const present = new Set(previous ? [...previous.seats, ...previous.overflow].map((a) => a?.id) : [])
+  const arrivals = desks.map((desk, i) => {
+    const agent = snapshot?.seats[i]
+    if (previous && agent && !present.has(agent.id)) return desk.el.getBoundingClientRect()
+  })
+  const aisle = arrivals.filter(Boolean)
+  const changes = desks.map((desk, i) => seat(desk, snapshot?.seats[i], arrivals[i] && aisle))
   if (changes.includes(true)) decorate()
   showOverflow(snapshot?.overflow ?? [])
   if (snapshot) renderUpdates(snapshot.updates ?? [])
@@ -519,6 +526,7 @@ function validAgent(agent) {
 async function poll() {
   if (pending) return
   pending = true
+  const previous = snapshot
   const epoch = lastAcknowledged
   try {
     const response = await fetch('/status', { signal: AbortSignal.timeout(4000) })
@@ -545,7 +553,7 @@ async function poll() {
     snapshot = undefined
   }
   pending = false
-  render()
+  render(previous)
 }
 for (const id of ['floor', 'list']) {
   $('#' + id).onclick = () => {
@@ -563,7 +571,7 @@ $('#extra').onclick = () => {
 setInterval(() => {
   if (reduced.matches || document.hidden || $('main').classList.contains('list')) return
   frame++
-  for (const desk of desks) if (desk.agent) desk.sprite.draw(desk.agent, frame)
+  for (const desk of desks) if (desk.agent && !desk.entry) desk.sprite.draw(desk.agent, frame)
 }, 240)
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return

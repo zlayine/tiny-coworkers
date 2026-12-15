@@ -116,6 +116,7 @@ test('returns specific titles, recorded nicknames and activity types without pay
   assert.equal(b.name, 'Check desktop navigation')
   assert.equal(b.activity, null)
   assert.equal(a.activity, null)
+  assert.equal(a.activityAt, 1000000)
 })
 test('withholds unsafe metadata and bounds long titles', (t) => {
   const { add, state, read } = fixture(t)
@@ -225,7 +226,7 @@ function timeline(t, items) {
   return read().agents[0]
 }
 
-test('shows the work behind shell wrappers, including live tests and recorded exit codes', (t) => {
+test('shows the work behind shell wrappers, with only a label and date for each command', (t) => {
   const agent = timeline(t, [
     {
       commandActions: [{ type: 'unknown', command: 'cd /Users/private && CI=1 npm run test:e2e' }],
@@ -251,22 +252,7 @@ test('shows the work behind shell wrappers, including live tests and recorded ex
       'Checked Git status',
     ],
   )
-  assert.deepEqual(agent.activityHistory[2], {
-    label: 'Ran tests',
-    at: 2200,
-    tool: 'Node.js',
-    durationMs: 1234,
-    exitCode: 1,
-  })
-  assert.deepEqual(agent.activityHistory[3], {
-    label: 'Ran a project build',
-    at: 2200,
-    tool: 'pnpm',
-    durationMs: 820,
-    exitCode: 0,
-  })
-  assert.equal(agent.activityHistory[4].tool, 'Playwright')
-  assert.equal(agent.activityHistory[5].tool, 'ripgrep')
+  assert.ok(agent.activityHistory.every((e) => Object.keys(e).sort().join(',') === 'at,label'))
   assert.doesNotMatch(JSON.stringify(agent.activityHistory), /private|secret|tail -10|passed/)
 })
 
@@ -368,7 +354,7 @@ test('a brief progress story keeps the agent’s finding, change and plan betwee
       'I’m checking why the menu loses keyboard focus.',
     ],
   )
-  assert.equal(activityHistory[1].action.label, 'Checked Git status')
+  assert.ok(activityHistory.every((e) => !('action' in e)))
   assert.equal(activityHistory.length, 3)
   assert.doesNotMatch(JSON.stringify(activityHistory), /secret|command|script|Posted an update/)
 })
@@ -392,7 +378,7 @@ test('never shows prompts, logs, private data, unfinished or non-commentary mess
   ])
 })
 
-test('no progress note means distinct concrete actions, keeping a retry with a different exit code', (t) => {
+test('adjacent identical activity titles appear once regardless of exit code', (t) => {
   const { activityHistory } = timeline(t, [
     { command: 'npm test', exitCode: 0 },
     { command: 'npm test', exitCode: 0 },
@@ -400,12 +386,8 @@ test('no progress note means distinct concrete actions, keeping a retry with a d
     { command: 'git diff' },
     { command: 'git diff' },
   ])
-  assert.deepEqual(
-    activityHistory.map((e) => [e.label, e.exitCode]),
-    [
-      ['Ran tests', 0],
-      ['Ran tests', 1],
-      ['Reviewed code changes', undefined],
-    ],
-  )
+  assert.deepEqual(activityHistory, [
+    { label: 'Ran tests', at: 2200 },
+    { label: 'Reviewed code changes', at: 2200 },
+  ])
 })

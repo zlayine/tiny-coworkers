@@ -12,16 +12,16 @@ const commands = [
   [/^git (branch|worktree|rev-parse)\b/, 'Checking Git context', 'Checked Git context'],
   [/^git add\b/, 'Staging changes', 'Ran Git staging'],
   [/^git commit\b/, 'Committing changes', 'Ran Git commit'],
-  [/^gh pr\b/, 'Working with pull requests', 'Ran a pull request command', 'GitHub'],
+  [/^gh pr\b/, 'Working with pull requests', 'Ran a pull request command'],
   [/^(?:playwright test|cypress run|test:browser)\b/, 'Running browser tests', 'Ran browser tests'],
   [/^test:e2e\b/, 'Running end-to-end tests', 'Ran end-to-end tests'],
-  [/^node --test\b/, 'Running tests', 'Ran tests', 'Node.js'],
-  [/^(?:pytest|python3? -m pytest)\b/, 'Running tests', 'Ran tests', 'pytest'],
+  [/^node --test\b/, 'Running tests', 'Ran tests'],
+  [/^(?:pytest|python3? -m pytest)\b/, 'Running tests', 'Ran tests'],
   [/^test(?:\s|$)/, 'Checking a shell condition', 'Checked a shell condition'],
   [/^(?:jest|vitest|go test|cargo test|php artisan test|phpunit)\b/, 'Running tests', 'Ran tests'],
   [/^(?:tsc|typecheck|type-check)\b/, 'Checking types', 'Checked types'],
   [/^(?:lint|eslint|ruff)\b/, 'Linting code', 'Ran the linter'],
-  [/^prettier --check\b/, 'Checking formatting', 'Checked formatting', 'Prettier'],
+  [/^prettier --check\b/, 'Checking formatting', 'Checked formatting'],
   [/^(?:format|prettier .*--write)\b/, 'Formatting files', 'Ran the formatter'],
   [
     /^(?:build|cargo build|go build|next build|vite build)\b/,
@@ -41,28 +41,10 @@ const commands = [
   [/^sed -i/, 'Editing files', 'Edited files'],
   [/^(?:cat|head|tail|less|sed -n|wc)\b/, 'Reading files', 'Read files'],
   [/^node (?:-v|--version)\b/, 'Checking the Node.js version', 'Checked the Node.js version'],
-  [/^node --check\b/, 'Checking JavaScript syntax', 'Checked JavaScript syntax', 'Node.js'],
+  [/^node --check\b/, 'Checking JavaScript syntax', 'Checked JavaScript syntax'],
   [/^curl\b/, 'Sending an HTTP request', 'Sent an HTTP request'],
-  [/^sqlite3\b/, 'Running a database query', 'Ran a database query', 'SQLite'],
+  [/^sqlite3\b/, 'Running a database query', 'Ran a database query'],
 ]
-const toolNames = new Map(
-  Object.entries({
-    playwright: 'Playwright',
-    cypress: 'Cypress',
-    rg: 'ripgrep',
-    grep: 'grep',
-    eslint: 'ESLint',
-    tsc: 'TypeScript',
-    jest: 'Jest',
-    vitest: 'Vitest',
-    curl: 'curl',
-    git: 'Git',
-    phpunit: 'PHPUnit',
-    go: 'Go',
-    cargo: 'Cargo',
-    prettier: 'Prettier',
-  }),
-)
 const files = new Set([
   'README.md',
   'AGENTS.md',
@@ -134,34 +116,20 @@ function program(text) {
     .replace(/^git -C (?:[\w./~-]+|"\$\w+") /, 'git ')
 }
 const runners = /^(npm|yarn|pnpm|bun|npx)\s+(?:(?:run|exec)\s+)?/
-function command(item, done) {
+export function commandAction(item, done) {
   const text = program(item.command)
   const write = text.match(/^cat\s*(>>?)\s*['"]?([\w./-]+)/)
   if (write) {
     const verb = write[1] === '>>' ? ['Appending to', 'Appended to'] : ['Writing', 'Wrote']
-    return [verb[+done] + ' ' + (fileTarget(write[2]) ?? 'a file')]
+    return verb[+done] + ' ' + (fileTarget(write[2]) ?? 'a file')
   }
-  if (/^cat\s*</.test(text)) return []
+  if (/^cat\s*</.test(text)) return
   const path = text.match(/^(?:cat|head|tail|less)\s+['"]?([\w./-]+)/)?.[1]
   const target = fileTarget(item.action === 'read' ? (item.path ?? path) : path)
-  if (target) return [(done ? 'Read ' : 'Reading ') + target]
+  if (target) return (done ? 'Read ' : 'Reading ') + target
   const runner = text.match(runners)?.[1]
   const body = text.replace(runners, '')
-  if (runner && /^test(?:\s|$|['"])/.test(body))
-    return [done ? 'Ran tests' : 'Running tests', runner]
+  if (runner && /^test(?:\s|$|['"])/.test(body)) return done ? 'Ran tests' : 'Running tests'
   const match = commands.find(([pattern]) => pattern.test(body))
-  if (match)
-    return [match[done ? 2 : 1], match[3] ?? toolNames.get(body.split(/\s/, 1)[0]) ?? runner]
-  return []
-}
-export function commandEvent(item, done, fallback) {
-  const [label = fallback, tool] = command(item, done)
-  if (!label) return null
-  const event = { label }
-  if (tool) event.tool = tool
-  if (done && Number.isSafeInteger(item.duration) && item.duration >= 0 && item.duration < 86400000)
-    event.durationMs = item.duration
-  if (done && Number.isInteger(item.code) && item.code >= 0 && item.code <= 255)
-    event.exitCode = item.code
-  return event
+  return match?.[done ? 2 : 1]
 }
