@@ -28,3 +28,8 @@ test('the install link points directly to the packaged Codex skill', () => {
   assert.equal(link, 'https://raw.githubusercontent.com/zlayine/tiny-coworkers/main/' + path)
   assert.ok(readFileSync(new URL(path, import.meta.url), 'utf8').startsWith('---\n'))
 })
+
+test('the landing page shows the supported Node releases before copying', () => {
+  const html = readFileSync(new URL('./docs/index.html', import.meta.url), 'utf8')
+  assert.match(html, /Node\.js 22\.15.*24\+/)
+})

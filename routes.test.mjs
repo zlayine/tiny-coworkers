@@ -101,3 +101,17 @@ test('a chosen localhost name replaces the default alias and preserves origin ch
   assert.equal(allowed(headers, 'POST'), 204)
   assert.equal(allowed({ ...headers, origin: 'http://office.localhost:4182' }, 'POST'), 403)
 })
+
+test('only the bound port works after a conflict, including for acknowledgements', () => {
+  const request = (host, origin) => route({
+    url: origin ? '/ack' : '/status',
+    method: origin ? 'POST' : 'GET',
+    headers: { host, origin, 'sec-fetch-site': 'same-origin', 'x-office-ack': 'a'.repeat(32) },
+  }, 'studio', 54321).status
+  assert.equal(request('studio.localhost:54321'), 200)
+  assert.equal(request('127.0.0.1:54321'), 200)
+  assert.equal(request('studio.localhost:4182'), 403)
+  assert.equal(request('127.0.0.1:4182'), 403)
+  assert.equal(request('studio.localhost:54321', 'http://studio.localhost:4182'), 403)
+  assert.equal(request('studio.localhost:54321', 'http://studio.localhost:54321'), 204)
+})

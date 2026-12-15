@@ -1,5 +1,6 @@
 import { route } from './routes.mjs'
 import { host, port, localhostName, backgroundFile, localAddress } from './settings.mjs'
+import { DatabaseSync } from 'node:sqlite'
 import { createServer } from 'node:http'
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { localActivity } from './status.mjs'
@@ -13,6 +14,7 @@ const allocate = office()
 const revision = Date.now().toString(36)
 const collectNew = completions(Date.now())
 let restored = false
+let hasHistory = false
 function collect(history, lookup, now, pending) {
   if (!restored) {
     updates.recover(history)
@@ -27,16 +29,22 @@ let unsaved = []
 function refresh() {
   try {
     const now = Date.now()
-    const { finished, ...data } = allocate(localActivity(now, undefined, collect), now)
+    const activity = localActivity(now, undefined, collect)
+    if (activity.waitingForTask && hasHistory) {
+      current = undefined
+      return
+    }
+    if (!activity.waitingForTask) hasHistory = true
+    const { finished, ...data } = allocate(activity, now)
     unsaved.push(...finished)
     updates.add(unsaved)
     unsaved = []
-    current = { ...data, sky: sunlight(new Date(now)) }
+    current = { ...data, waitingForTask: activity.waitingForTask, sky: sunlight(new Date(now)) }
   } catch {
     current = undefined
   }
 }
-createServer((req, res) => {
+const server = createServer((req, res) => {
   res.setHeader('Cache-Control', 'no-store')
   res.setHeader('Referrer-Policy', 'no-referrer')
   res.setHeader('X-Content-Type-Options', 'nosniff')
@@ -45,7 +53,7 @@ createServer((req, res) => {
     "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
   )
   res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
-  const { status, type, path, ack } = route(req, name)
+  const { status, type, path, ack } = route(req, name, req.socket.localPort)
   if (ack) {
     try {
       if (!updates.ack(ack)) return res.writeHead(409).end()
@@ -68,18 +76,56 @@ createServer((req, res) => {
   res
     .writeHead(status, { 'Content-Type': type })
     .end(JSON.stringify({ ...current, updates: updates.list() }))
-}).listen(port, host, () => {
+})
+
+const background = process.argv[2] === '--background' && !!process.send
+function announce(message) {
+  if (background) process.send(message)
+  else console.log(message)
+}
+
+// Keep one inbox writer per checkout even when 4182 is taken by another app.
+// The OS releases this SQLite lock automatically if the server exits or crashes.
+function claimOffice() {
+  const lock = new DatabaseSync(new URL('./work/instance.sqlite', import.meta.url))
+  try {
+    lock.exec('BEGIN IMMEDIATE')
+    process.on('exit', () => lock.close())
+    return true
+  } catch (error) {
+    lock.close()
+    if (error.errcode !== 5) throw error
+    const url = existsSync(backgroundFile) && local('./work/background').toString()
+    announce('Tiny Coworkers is already running from this folder. ' + (url || 'Check its terminal for the URL.'))
+    return false
+  }
+}
+
+function ready() {
   refresh()
   setInterval(refresh, 2500)
-  const url = 'http://' + localAddress(name) + '/'
-  if (process.argv[2] === '--background' && process.send) {
-    // Removing a checkout-local marker avoids signaling a stale or reused PID.
-    writeFileSync(backgroundFile, '', { flag: 'a', mode: 0o600 })
+  const bound = server.address().port
+  const url = 'http://' + localAddress(name, bound) + '/'
+  const notice = bound === port ? '' : 'Port ' + port + ' is busy. Using ' + bound + ' instead. '
+  if (background) {
+    writeFileSync(backgroundFile, url, { mode: 0o600 })
     setInterval(() => {
       if (!existsSync(backgroundFile)) process.exit(0)
     }, 500)
-    process.send(url)
-  } else {
-    console.log(url + ' or http://' + host + ':' + port + '/')
   }
-})
+  const stop = background ? ' Running in the background. Run npm stop to stop it.' : ''
+  announce(notice + url + ' or http://' + host + ':' + bound + '/' + stop)
+}
+
+if (claimOffice()) {
+  function retry(error) {
+    if (error.code !== 'EADDRINUSE') throw error
+    server.listen(0, host)
+  }
+  server.once('error', retry)
+  server.once('listening', () => {
+    server.off('error', retry)
+    ready()
+  })
+  server.listen(port, host)
+}

@@ -1,7 +1,7 @@
 import { fork } from 'node:child_process'
 import { unlinkSync } from 'node:fs'
 import { createInterface } from 'node:readline'
-import { options, backgroundFile, port, defaultName } from './settings.mjs'
+import { options, backgroundFile, defaultName } from './settings.mjs'
 
 async function prompt() {
   const lines = createInterface({ input: process.stdin, output: process.stdout })
@@ -10,7 +10,7 @@ async function prompt() {
   for await (const line of lines) {
     answers.push(line)
     if (answers.length === 2) return options(...answers)
-    process.stdout.write('Keep Tiny Coworkers running after you close the terminal? [y/N] ')
+    process.stdout.write('Keep Tiny Coworkers running after you close the terminal? (yes recommended) [y/N] ')
   }
   throw new Error('Setup cancelled.')
 }
@@ -21,19 +21,24 @@ function startBackground(name) {
     detached: true,
     stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
   })
-  child.once('exit', () => {
-    console.error('Tiny Coworkers could not start. Check whether port ' + port + ' is in use.')
+  function failed() {
+    console.error('Tiny Coworkers could not start. Run npm start to see the error.')
     process.exitCode = 1
-  })
-  child.once('message', (url) => {
+  }
+  child.once('exit', failed)
+  child.once('message', (message) => {
+    child.off('exit', failed)
     child.disconnect()
     child.unref()
-    console.log(url + ' is running in the background. Run npm stop to stop it.')
+    console.log(message)
   })
 }
 
 async function main(args) {
   if (args.length === 1 && args[0] === '--stop') return stopBackground()
+  const [major, minor] = process.versions.node.split('.').map(Number)
+  if (major < 24 && !(major === 22 && minor >= 15))
+    throw new Error('Use Node.js 22 (22.15 or later in that line) or Node.js 24 or newer.')
   if (args.length !== 0 && args.length !== 2)
     throw new Error('Expected a localhost name and yes or no.')
   const { name, background } = args.length ? options(...args) : await prompt()

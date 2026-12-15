@@ -307,6 +307,8 @@ function updateDetails() {
       : snapshot.stale || snapshot.unavailable
         ? 'Excluded from the count · ' + snapshot.stale + ' stale, ' + snapshot.unavailable + ' unavailable'
         : ''
+    if (snapshot?.waitingForTask)
+      $('#sync-warning').textContent = 'Start a task in local Codex. A coworker will appear here automatically.'
     return
   }
   const agent = agents().find((a) => a.id === selectedId)
@@ -807,11 +809,17 @@ function render(previous) {
   const active = agents().length
   const count = snapshot && (active || !uncertain) ? String(active) : '–'
   if ($('#count').textContent !== count) $('#count').textContent = count
-  const status = !snapshot ? 'Offline' : uncertain ? 'Partial' : 'Live'
+  const waiting = !!snapshot?.waitingForTask
+  const status = !snapshot ? 'Offline' : waiting ? 'Waiting' : uncertain ? 'Partial' : 'Live'
   $('#live span').textContent = status
   $('#live').setAttribute('aria-label', status + ' · View activity coverage')
-  $('header').classList.toggle('warning', status !== 'Live')
+  $('header').classList.toggle('warning', status === 'Offline' || status === 'Partial')
   $('#empty').hidden = active > 0
+  $('#empty').classList.toggle('first-task', waiting)
+  if (waiting) {
+    $('#empty').textContent = 'Waiting for your first Codex task'
+    return
+  }
   $('#empty').textContent = !snapshot
     ? 'Status unavailable'
     : uncertain

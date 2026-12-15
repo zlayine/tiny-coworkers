@@ -24,7 +24,7 @@
 
 ## Quick start
 
-You need **Node.js 24** and a local Codex installation that records [compatible session data](#compatibility). The app uses Node's built-in SQLite support and has no package dependencies.
+You need Git, npm, **Node.js 22 (22.15 or later) or Node.js 24+** and a local Codex installation that records [compatible session data](#compatibility). The app uses Node's built-in SQLite support and has no package dependencies.
 
 ```sh
 git clone https://github.com/zlayine/tiny-coworkers.git
@@ -35,11 +35,11 @@ npm run setup
 Setup asks two questions. You can also ask Codex to follow the [Tiny Coworkers setup skill](skills/tiny-coworkers/SKILL.md) in this checkout.
 
 1. **What localhost name would you like?** Press Enter for `office` or type a name like `studio` to use `http://studio.localhost:4182/`.
-2. **Keep Tiny Coworkers running after you close the terminal?** Press Enter for **no** and stop with Ctrl+C. Choose **yes** to collect reports in the background and run `npm stop` from this folder to stop it.
+2. **Keep Tiny Coworkers running after you close the terminal?** We recommend **yes** to keep collecting reports. Run `npm stop` in this folder to stop it. Press Enter for **no** to keep it in the terminal and stop with Ctrl+C.
 
-Open the printed URL and start a task in Codex. A coworker should take a seat within a few seconds. If your browser can't resolve the name, use [127.0.0.1:4182](http://127.0.0.1:4182/).
+Open the printed URL and start a task in Codex. A coworker should take a seat within a few seconds. If port 4182 is busy, setup picks a free loopback port and leaves the other service running. If your browser can't resolve the name, use `127.0.0.1` with the same printed port. Each checkout can run one instance at a time.
 
-The choices apply to this run. To reuse them without prompts, run `npm run setup -- studio yes` with your name and answer. Background mode doesn't restart at login. Plain `npm start` still runs in the foreground at `office.localhost:4182`.
+The choices apply to this run. To reuse them without prompts, run `npm run setup -- studio yes` with your name and answer. Background mode doesn't restart at login. Plain `npm start` runs in the foreground and prints the selected port.
 
 ## Around the office
 
@@ -76,10 +76,11 @@ Open the gear to adjust preferences for this browser and address.
 
 ## Compatibility
 
-Tested on macOS with Node.js 24. Tiny Coworkers reads `~/.codex/thread_history_1.sqlite` and `~/.codex/state_5.sqlite`. These are internal Codex files and their schemas can change. Cloud-only sessions and agents running on other machines are outside this view.
+Tested on macOS with Node.js 22.15 and 24. Tiny Coworkers reads `~/.codex/thread_history_1.sqlite` and `~/.codex/state_5.sqlite`. These are internal Codex files and their schemas can change. Cloud-only sessions and agents running on other machines are outside this view.
 
 | Status | What to check |
 | --- | --- |
+| **Waiting** | Start your first task in local Codex. The dashboard keeps checking for new activity automatically. |
 | **Offline** | Confirm Codex has recorded local activity and both databases exist and are readable. A different schema can also cause this state. |
 | **Partial** | Select the indicator to see how many turns are stale or missing metadata. Turns with no updates for ten minutes drop off the floor. |
 | **Live, empty office** | Start a longer task. A short turn can finish between polls. Reports from before the server started are skipped. |
@@ -88,7 +89,7 @@ A report summarizes what the agent said. Check the original thread before relyin
 
 ## Contributing
 
-Run `npm test` with Node.js 24. The tests use synthetic data and temporary databases. Please use fictional tasks in issues, screenshots and pull requests, too.
+Run `npm test` with a supported Node.js version. The tests use synthetic data and temporary databases. Please use fictional tasks in issues, screenshots and pull requests, too.
 
 - [Activity tracking](status.mjs) finds local turns and [filters their labels](labels.mjs).
 - [Seating](seating.mjs) keeps coworkers at the same desk. [The inbox](updates.mjs) stores unread reports.

@@ -254,7 +254,29 @@ strong,
   font-size: 20px;
   margin: 0;
 }
-main:not(.list) #empty,
+main:not(.list) #empty.first-task {
+  position: absolute;
+  top: calc(var(--wall) / 2);
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: max-content;
+  max-width: 92%;
+  padding: 9px 14px;
+  font-size: clamp(13px, 2vw, 16px);
+  color: var(--ink);
+  background: var(--paper);
+  border: 2px solid;
+  border-radius: 9px;
+  box-shadow: 0 3px var(--ink);
+  pointer-events: none;
+}
+@media (max-width: 680px) {
+  main:not(.list) #empty.first-task {
+    top: calc(var(--wall) + 21px);
+    padding-block: 6px;
+  }
+}
+main:not(.list) #empty:not(.first-task),
 .list .desk:not([data-state]),
 .full,
 .list .station,

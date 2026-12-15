@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite'
+import { statSync } from 'node:fs'
 import { join } from 'node:path'
 import { homedir } from 'node:os'
 
@@ -73,10 +74,17 @@ export function discover(history, state, now, collect) {
 export function localActivity(now, root = join(homedir(), '.codex'), collect) {
   let history, state
   try {
-    history = new DatabaseSync(join(root, 'thread_history_1.sqlite'), { readOnly: true })
     state = new DatabaseSync(join(root, 'state_5.sqlite'), { readOnly: true })
+    const path = join(root, 'thread_history_1.sqlite')
+    // A new profile can have state before Codex writes its first turn.
+    if (!statSync(path, { throwIfNoEntry: false }) && !state.prepare('SELECT id FROM threads LIMIT 1').get())
+      return { agents: [], stale: 0, unavailable: 0, waitingForTask: true }
+    history = new DatabaseSync(path, { readOnly: true })
     history.exec('BEGIN')
-    return discover(history, state, now, collect)
+    const data = discover(history, state, now, collect)
+    if (!data.agents.length && !history.prepare('SELECT 1 FROM thread_turns LIMIT 1').get())
+      data.waitingForTask = true
+    return data
   } finally {
     history?.close()
     state?.close()

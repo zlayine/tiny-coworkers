@@ -38,6 +38,7 @@ test('interactive setup asks exactly twice and refuses an invalid answer before 
   assert.equal(result.status, 1)
   assert.equal(result.stdout.split('?').length - 1, 2)
   assert.match(result.stdout, /localhost name.*close the terminal/s)
+  assert.match(result.stdout, /recommended/i)
   assert.match(result.stderr, /yes or no/)
 })
 

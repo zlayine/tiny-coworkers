@@ -9,18 +9,18 @@ Keep Codex data on this computer. Never upload sessions, database files, task na
 
 ## Install in Codex
 
-1. Check `git --version`, `node --version` and `npm --version`. Use the Node.js version range in the checkout’s `package.json` under `engines.node`. Prefer an existing compatible runtime. If a prerequisite is missing, offer to install it and wait for permission before changing the system.
+1. Check `git --version`, `node --version` and `npm --version`. Use the Node.js version range in the checkout’s `package.json` under `engines.node`. Prefer an existing compatible runtime. If a prerequisite is missing or incompatible, offer to install it and wait for permission before changing the system.
 2. Reuse a verified Tiny Coworkers checkout if available. Otherwise, from a persistent projects directory, run `git clone https://github.com/zlayine/tiny-coworkers.git` into an unused folder. Keep existing work intact. Verify the origin, the `tiny-coworkers` package name and the setup script. Review `setup.mjs`, `server.mjs` and the skill before running them. No dependency installation is needed.
 3. For a first install, copy the entire `skills/tiny-coworkers` folder from the checkout, including `agents/openai.yaml`, into the user's Codex skills directory. Use `$CODEX_HOME/skills` if configured, otherwise `~/.agents/skills`. Create the parent if needed. Check both that location and `~/.codex/skills` for an existing `tiny-coworkers` skill first. Never overwrite a skill or install a duplicate.
 4. Confirm that the installed folder contains `SKILL.md`. Check for `$tiny-coworkers` in Codex's skill list when available. If discovery needs a restart, tell the user and continue setup from this file now.
 
 ## Start the office
 
-If Tiny Coworkers is already running, skip to verification with its existing URL. If another service owns port 4182, leave it running and report the conflict before attempting a launch. Never stop a process, change DNS, edit a hosts file or add a login item as part of installation.
+If Tiny Coworkers is already running, skip to verification with its existing URL. If another service owns port 4182, leave it running. Setup automatically selects a free loopback port. Never stop a process, change DNS, edit a hosts file or add a login item as part of installation.
 
 Ask both questions together, skipping choices already supplied. Wait for the answers.
 
-1. What localhost name would you like? The default `office` opens at `http://office.localhost:4182/`.
+1. What localhost name would you like? The default `office` normally opens at `http://office.localhost:4182/`.
 2. Keep it running after you close the terminal? Recommend yes for continuous reports. The default is no.
 
 Accept a single label with an optional `.localhost` suffix. Trim it, lowercase it and remove the suffix. Require 1–63 ASCII letters, digits or internal hyphens. Clarify only invalid choices.
@@ -32,6 +32,6 @@ From the checkout root, substitute the validated label for `office` and pass bot
 
 ## Verify and hand off
 
-Open the printed URL. If the name fails, try `127.0.0.1` with the same port. Verify the Tiny Coworkers title and sync indicator without copying any activity. A working page can show Offline when Codex has no readable local history yet. Suggest starting a local Codex task and rechecking the indicator. If it stays Offline, check the compatibility section in the checkout’s README.
+Open the printed URL. If the name fails, try `127.0.0.1` with the same port. Verify the Tiny Coworkers title and sync indicator without copying any activity. If the indicator says Waiting, suggest starting the first task in local Codex. The dashboard will update automatically. If it says Offline, the page is reachable but activity is unavailable. Check the compatibility section in the checkout’s README.
 
 Report the verified URL, sync status, checkout and skill locations, and the exact stop and restart commands. Keep future starts in the same checkout so unread reports stay available.

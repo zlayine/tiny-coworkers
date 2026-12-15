@@ -8,8 +8,8 @@ const assets = new Map([
   ['/art.js', 'text/javascript; charset=utf-8'],
 ])
 
-export function route({ url, method, headers }, name = defaultName) {
-  const allowed = headers.host === host + ':' + port || headers.host === localAddress(name)
+export function route({ url, method, headers }, name = defaultName, boundPort = port) {
+  const allowed = headers.host === host + ':' + boundPort || headers.host === localAddress(name, boundPort)
   if (url === '/ack' && method === 'POST') {
     const id = headers['x-office-ack']
     if (
