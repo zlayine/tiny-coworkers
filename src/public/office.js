@@ -841,12 +841,29 @@ function validAgent(agent) {
     typeof agent.role === 'string'
   )
 }
+const update = $('#update')
+let updateBranch
+let copyTimer
+update.onclick = async () => {
+  const prompt = `Update my existing Tiny Coworkers installation. Verify the checkout is clean and on ${updateBranch}, then run git pull origin ${updateBranch} --ff-only. Stop if there are local changes or conflicts. Restart Tiny Coworkers with my existing settings and verify the dashboard loads.`
+  try {
+    await navigator.clipboard.writeText(prompt)
+    update.textContent = 'Copied!'
+    clearTimeout(copyTimer)
+    copyTimer = setTimeout(() => (update.textContent = 'Update'), 2500)
+  } catch {
+    window.prompt('Copy this prompt and paste it into your agent', prompt)
+  }
+}
+
 async function poll() {
   if (pending) return
   pending = true
   const epoch = lastAcknowledged
   try {
     const response = await fetch('/status', { signal: AbortSignal.timeout(4000) })
+    updateBranch = response.headers.get('X-Office-Update')
+    update.hidden = updateBranch !== 'main' && updateBranch !== 'master'
     if (!response.ok) throw new Error()
     const current = response.headers.get('X-Office-Revision')
     if (revision && current && revision !== current) {
