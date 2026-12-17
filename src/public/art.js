@@ -1258,12 +1258,10 @@ document.addEventListener('keydown', event => {
   } else if (game && !game.returning) finishGame()
 })
 stop.onclick = () => finishGame()
-new MutationObserver(() => {
-  if (catFloor.classList.contains('list')) {
-    showMenu(null)
-    clearGame()
-  }
-}).observe(catFloor, { attributes: true, attributeFilter: ['class'] })
+export function resetCatActivities() {
+  showMenu(null)
+  if (game) clearGame()
+}
 
 function clearGame() {
   cancelAnimationFrame(frame)
