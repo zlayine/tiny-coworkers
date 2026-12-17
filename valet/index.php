@@ -30,7 +30,7 @@ curl_setopt_array($upstream, [
     CURLOPT_TIMEOUT_MS => 3000,
     CURLOPT_RETURNTRANSFER => true,
     CURLOPT_HEADERFUNCTION => static function ($handle, string $line): int {
-        if (preg_match('/^(Content-Type|X-Office-Revision|Content-Security-Policy|Cross-Origin-Resource-Policy|Referrer-Policy|X-Content-Type-Options):/i', $line)) {
+        if (preg_match('/^(Content-Type|X-Office-Revision|X-Office-Update|Content-Security-Policy|Cross-Origin-Resource-Policy|Referrer-Policy|X-Content-Type-Options):/i', $line)) {
             header(trim($line));
         }
         return strlen($line);
