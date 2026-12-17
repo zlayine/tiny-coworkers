@@ -146,6 +146,21 @@
         </div>
       </aside>
     </div>
+    <div id="cat-tools" role="group" aria-label="Cat activities">
+      <button class="cat-bubble" data-menu="care" aria-label="Cat care" title="Cat care" aria-expanded="false" aria-controls="cat-care"></button>
+      <button class="cat-bubble" data-menu="play" aria-label="Cat toys" title="Cat toys" aria-expanded="false" aria-controls="cat-play"></button>
+      <div id="cat-care" class="cat-card" role="group" aria-label="Cat care" hidden>
+        <strong>Cat care</strong>
+        <button data-action="feed">Feed</button>
+        <button data-action="water">Water</button>
+      </div>
+      <div id="cat-play" class="cat-card" role="group" aria-label="Cat toys" hidden>
+        <strong>Playtime</strong>
+        <button data-action="yarn">Yarn ball</button>
+        <button data-action="laser">Laser</button>
+      </div>
+      <button id="cat-stop" hidden aria-label="End cat activity"><span role="status"></span> ×</button>
+    </div>
     <dialog id="report" aria-labelledby="result-name">
       <button id="dismiss" aria-label="Close">×</button>
       <div class="report-heading">

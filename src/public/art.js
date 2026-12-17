@@ -657,7 +657,7 @@ function walkingCat(kind, step) {
 
 function paintPet(pet, time) {
   const { button, el, home, kind, index } = pet
-  if (!home) return
+  if (!home || pet.player) return
   ctx = el.getContext('2d')
   ctx.clearRect(0, 0, 46, 34)
   const phase = Math.floor(time / 180) + index * 7
@@ -1115,4 +1115,325 @@ export function standing(i) {
   head(i, false)
   ctx.restore()
   return el
+}
+
+// Pixel art shared by the controls and the toys on the floor.
+function yarn(turn = 0) {
+  round(2, 2, 14, 14, ink, 4)
+  round(3, 3, 12, 12, '#eb5277', 4)
+  for (let i = 0; i < 4; i++) {
+    const y = 5 + i * 2
+    rect(5 + (turn + i) % 3, y, 4, 1, '#ffb69b')
+    rect(10 + (turn + 3 - i) % 3, y + 1, 2, 1, '#a62859')
+  }
+  rect(5, 13, 6, 1, '#ad3659')
+}
+function bowl(water, full = true) {
+  round(1, 8, 16, 8, ink, 2)
+  rect(0, 13, 18, 3, ink)
+  rect(2, 10, 14, 4, water ? '#418ad4' : '#eb604b')
+  rect(3, 10, 12, 1, water ? '#98eeff' : '#ffb674')
+  rect(8, 11, 2, 2, cream)
+  if (!full) return
+  if (water) {
+    rect(3, 7, 12, 2, '#59cfff')
+    rect(5, 7, 5, 1, '#ecffff')
+  } else {
+    for (const [x, y] of [[3, 5], [7, 3], [11, 5], [7, 6]]) {
+      box(x, y, 5, 4, '#bc6639')
+      rect(x + 1, y + 1, 2, 1, '#ffcd61')
+    }
+  }
+}
+function icon(type) {
+  const el = canvas(18, 18)
+  el.style.height = 'auto'
+  if (type === 'play' || type === 'yarn') {
+    yarn()
+    rect(10, 14, 7, 2, ink)
+    rect(15, 12, 2, 3, ink)
+  } else if (type === 'laser') {
+    for (let i = 0; i < 8; i++) box(1 + i, 12 - i, 5, 5, i < 5 ? navy : '#f46272')
+    rect(12, 3, 3, 2, '#ff395d')
+    rect(15, 0, 3, 3, '#ff395d')
+    rect(16, 1, 1, 1, cream)
+  } else {
+    bowl(type === 'water')
+    if (type === 'water') {
+      round(7, 2, 5, 4, '#238ace', 1)
+      rect(9, 0, 1, 3, '#238ace')
+      rect(8, 3, 1, 1, '#fff')
+    }
+  }
+  return el
+}
+
+// The cat faces right. Its front paw meets the target at (42, 29).
+function actionCat(kind, time, running, strike, meal, drinking) {
+  const [fur, patch] = coats[kind]
+  const phase = reduce.matches ? 0 : time / 58
+  const stride = running ? Math.sin(phase) : 0
+  const beat = Math.sin(phase * (drinking ? 1.5 : .82))
+  const dip = meal ? Math.round(3 + 2 * beat) : Math.round(3 * strike)
+  const lift = Math.round((running ? Math.abs(stride) * 3 : 0) + 6 * strike)
+  for (let i = 0; i < 6; i++) {
+    const x = 10 - i * 2
+    const y = 17 - lift - i + Math.round(i * Math.sin(phase / 3 + i * .4) * .75)
+    round(x, y, 6, 6, ink)
+    round(x + 1, y + 1, 4, 4, i > 3 ? patch : fur, 1)
+  }
+  for (const [x, side] of [[10, -1], [16, 1], [24, -1], [29, 1]]) {
+    const reach = x > 20 ? Math.round(strike * 9) : 0
+    const dx = Math.round(side * stride * 5) + reach
+    const foot = 27 - Math.round(Math.max(0, side * stride) * 4 + strike * (x < 20 ? 5 : 1))
+    for (let i = 0; i <= 4; i++) {
+      const px = x + Math.round(dx * i / 4)
+      const py = Math.round(20 - lift + (foot - 20 + lift) * i / 4)
+      rect(px, py, 5, 5, ink)
+      rect(px + 1, py, 3, 4, fur)
+    }
+    round(x + dx - 1, foot, 7, 5, ink, 1)
+    rect(x + dx, foot + 1, 5, 3, cream)
+  }
+  round(7, 14 - lift, 27, 12, ink, 4)
+  round(8, 15 - lift, 25, 10, fur, 3)
+  round(12, 15 - lift, 7, 6, patch, 2)
+  const head = 5 + dip - Math.floor(lift / 2)
+  at(22, head, () => catFace(kind, meal))
+  if (meal && beat > 0) rect(31, head + 16, 3, drinking ? 4 : 2, '#fb7994')
+}
+function happyHeart(y) {
+  for (const [x, dy, w] of [[18, 0, 4], [24, 0, 4], [17, 2, 12], [19, 4, 8], [21, 6, 4]]) {
+    rect(x, y + dy, w, 2, '#ee3b68')
+  }
+  rect(19, y + 1, 2, 1, cream)
+}
+
+
+const catFloor = document.querySelector('main')
+const tools = document.getElementById('cat-tools')
+const stop = document.getElementById('cat-stop')
+const marker = canvas(18, 18)
+marker.id = 'cat-target'
+marker.style.width = '36px'
+marker.hidden = true
+document.getElementById('pets').append(marker)
+let menu
+let game
+let frame
+let nextPair = 0
+
+function showMenu(button) {
+  if (menu) {
+    menu.setAttribute('aria-expanded', 'false')
+    document.getElementById(menu.getAttribute('aria-controls')).hidden = true
+  }
+  menu = button
+  if (button) {
+    button.setAttribute('aria-expanded', 'true')
+    const card = document.getElementById(button.getAttribute('aria-controls'))
+    card.hidden = false
+    card.querySelector('button').focus({ preventScroll: true })
+  }
+  stop.hidden = !!menu || !game || game.returning
+}
+for (const button of tools.querySelectorAll('button[data-menu], button[data-action]')) {
+  const { action, menu: group } = button.dataset
+  button.prepend(icon(action || group))
+  button.onclick = () => {
+    if (group) return showMenu(menu === button ? null : button)
+    const trigger = menu
+    showMenu(null)
+    startGame(action, trigger)
+  }
+}
+document.addEventListener('pointerdown', event => {
+  if (!tools.contains(event.target)) showMenu(null)
+})
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return
+  if (menu) {
+    menu.focus({ preventScroll: true })
+    showMenu(null)
+  } else if (game && !game.returning) finishGame()
+})
+stop.onclick = () => finishGame()
+new MutationObserver(() => {
+  if (catFloor.classList.contains('list')) {
+    showMenu(null)
+    clearGame()
+  }
+}).observe(catFloor, { attributes: true, attributeFilter: ['class'] })
+
+function clearGame() {
+  cancelAnimationFrame(frame)
+  catFloor.classList.remove('cat-game')
+  marker.hidden = stop.hidden = true
+  game = null
+  for (const pet of pets) {
+    if (!pet.player) continue
+    pet.player = null
+    pet.button.classList.remove('playing')
+    pet.button.disabled = false
+    paintPet(pet, performance.now())
+  }
+}
+function finishGame() {
+  if (!game || game.returning) return
+  if (stop === document.activeElement) game.trigger.focus({ preventScroll: true })
+  game.returning = true
+  catFloor.classList.remove('cat-game')
+  marker.hidden = stop.hidden = true
+  if (reduce.matches || game.meal) clearGame()
+}
+const clampPet = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
+function startGame(mode, trigger) {
+  clearGame()
+  const available = pets.filter(p => p.home)
+  if (!available.length) return
+  const now = performance.now()
+  const meal = mode === 'feed' || mode === 'water'
+  const bounds = catFloor.getBoundingClientRect()
+  const top = Math.max(40, document.querySelector('header').offsetHeight - bounds.top + 40)
+  const bottom = Math.min(bounds.height - 30, innerHeight - bounds.top - 30)
+  game = {
+    mode, trigger, meal, start: now, last: now, x: bounds.width / 2, y: (top + bottom) / 2,
+    vx: 0, vy: 0, hit: -Infinity, angle: 0,
+  }
+  const count = meal ? available.length : Math.min(2, available.length)
+  for (let i = 0; i < count; i++) {
+    const pet = available[(i + nextPair) % available.length]
+    cancelAnimationFrame(pet.animation)
+    pet.duration = 0
+    const { x, y, scale } = pet.home
+    pet.player = {
+      x: x + 46 * scale, y: y + 58 * scale,
+      side: meal ? (x > bounds.width / 2 ? 1 : -1) : (i ? 1 : -1),
+      strike: -Infinity, order: i,
+    }
+    pet.button.disabled = true
+    pet.button.classList.add('playing')
+  }
+  if (!meal) nextPair = (nextPair + count) % available.length
+  catFloor.classList.toggle('cat-game', !meal)
+  marker.hidden = meal
+  stop.querySelector('span').textContent = {
+    feed: 'Feeding', water: 'Water break', laser: 'Move to aim', yarn: 'Move or click to toss',
+  }[mode]
+  stop.hidden = false
+  stop.focus({ preventScroll: true })
+  frame = requestAnimationFrame(playFrame)
+}
+
+function aim(event) {
+  if (!game || game.meal || game.returning || !event.isPrimary) return
+  const r = catFloor.getBoundingClientRect()
+  const x = event.clientX - r.left
+  const y = event.clientY - r.top
+  if (game.mode === 'yarn' && event.type === 'pointerdown' && !reduce.matches) {
+    const nearby = Math.hypot(x - game.x, y - game.y) < 32
+    game.vx = nearby ? (x < r.width / 2 ? 650 : -650) : clampPet((x - game.x) * 3, -840, 840)
+    game.vy = nearby ? (y < r.height / 2 ? 220 : -220) : clampPet((y - game.y) * 3, -840, 840)
+    game.hit = performance.now()
+  } else {
+    game.angle += Math.hypot(game.x - x, game.y - y) / 6
+    game.x = x
+    game.y = y
+    game.vx = game.vy = 0
+  }
+}
+catFloor.addEventListener('pointermove', aim)
+catFloor.addEventListener('pointerdown', aim)
+
+function moveTarget(g, dt, width, height, now) {
+  const ball = g.mode === 'yarn'
+  const margin = ball ? 18 : 6
+  for (const [axis, limit] of [['x', width], ['y', height]]) {
+    const velocity = 'v' + axis
+    const value = g[axis] + g[velocity] * dt
+    g[axis] = clampPet(value, margin, limit - margin)
+    if (value !== g[axis]) g[velocity] *= -.74
+    g[velocity] *= Math.exp(-3 * dt)
+  }
+  ctx = marker.getContext('2d')
+  ctx.clearRect(0, 0, 18, 18)
+  if (ball) {
+    g.angle += Math.hypot(g.vx, g.vy) * dt / 6
+    yarn(reduce.matches ? 0 : Math.floor(g.angle) % 3)
+  } else {
+    const pulse = !reduce.matches && now % 420 < 210 ? 1 : 0
+    round(2 - pulse, 2 - pulse, 14 + pulse * 2, 14 + pulse * 2, '#ff003644', 5)
+    round(5, 5, 8, 8, '#ff0036', 3)
+    rect(7, 7, 4, 4, '#fff5dd')
+  }
+  marker.style.transform = 'translate(' + Math.round(g.x - 18) + 'px,' + Math.round(g.y - 18) + 'px)'
+}
+
+function playFrame(now) {
+  const g = game
+  const dt = Math.max(0, Math.min(.05, (now - g.last) / 1000))
+  g.last = now
+  const width = catFloor.clientWidth
+  const height = catFloor.clientHeight
+  const age = now - g.start
+  if (!g.meal && !g.returning) moveTarget(g, dt, width, height, now)
+  let arrived = true
+  for (const pet of pets) {
+    if (!pet.player || !pet.home) continue
+    const { player: p, home, button, el, kind } = pet
+    const scale = home.scale
+    const resting = g.meal || g.returning
+    let dx = home.x + 46 * scale - p.x
+    let dy = home.y + 58 * scale - p.y
+    if (!resting) {
+      // Flank the toy. At a wall, the second cat waits a paw's length behind.
+      const edge = g.x < 90 || g.x > width - 90
+      const side = edge ? (g.x < 72 ? 1 : -1) : p.side
+      const offset = edge && p.order !== 0 ? 132 : 46
+      dx = clampPet(g.x + offset * side * scale, 46 * scale, width - 46 * scale) - p.x
+      dy = clampPet(g.y, 58 * scale, height - 10 * scale) - p.y
+    }
+    const distance = Math.hypot(dx, dy)
+    const speed = g.returning ? 500 : Math.min(720, 230 + distance * 2)
+    const travel = reduce.matches || !distance ? 1 : Math.min(1, dt * speed / distance)
+    p.x += dx * travel
+    p.y += dy * travel
+    if (travel < 1) arrived = false
+    const running = travel < 1 && distance > 9
+    const left = running && Math.abs(dx) > 4 ? dx < 0 : g.meal ? p.side > 0 : p.x > g.x
+    if (!resting && distance < 10 && now - g.hit > 410 && now - p.strike > 680) {
+      p.strike = g.hit = now
+      if (g.mode === 'yarn' && !reduce.matches) {
+        g.vx = (left ? -1 : 1) * 530
+        g.vy = (g.y > height / 2 ? -1 : 1) * (100 + 150 * Math.random())
+      }
+    }
+    const strike = reduce.matches || resting ? 0 : Math.sin(Math.PI * Math.min(1, (now - p.strike) / 300))
+    const x = Math.round(p.x - 46 * scale + (left ? -1 : 1) * strike * 6 * scale)
+    const y = Math.round(p.y - 58 * scale)
+    button.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + scale + ')'
+    ctx = el.getContext('2d')
+    ctx.clearRect(0, 0, 46, 34)
+    ctx.save()
+    if (left) {
+      ctx.translate(46, 0)
+      ctx.scale(-1, 1)
+    }
+    round(2, 28, 42, 6, '#964f3840', 3)
+    blink = false
+    const eating = g.meal && age < 3400
+    actionCat(kind, now + 71 * pet.index, running, strike, eating, g.mode === 'water')
+    if (g.meal) {
+      at(24, 18, () => bowl(g.mode === 'water', eating))
+      if (!eating) happyHeart(reduce.matches ? 1 : Math.max(0, 5 - Math.floor((age - 3400) / 150)))
+    }
+    ctx.restore()
+  }
+  if ((g.returning && arrived) || (g.meal && age > 4750)) return finishAndClear()
+  frame = requestAnimationFrame(playFrame)
+}
+
+function finishAndClear() {
+  if (stop === document.activeElement) game.trigger.focus({ preventScroll: true })
+  clearGame()
 }
