@@ -1,4 +1,4 @@
-import { station, decorate, standing, setLight, walker } from './art.js'
+import { station, decorate, standing, setLight, walker, resetCatActivities } from './art.js'
 
 const $ = (selector) => document.querySelector(selector)
 const dialog = $('#task')
@@ -899,7 +899,10 @@ async function poll() {
   render(previous)
 }
 function setView(id) {
-  if (id === 'list') departures.replaceChildren()
+  if (id === 'list') {
+    departures.replaceChildren()
+    resetCatActivities()
+  }
   $('main').classList.toggle('list', id === 'list')
   for (const button of document.querySelectorAll('.switch button'))
     button.setAttribute('aria-pressed', button.id === id)
