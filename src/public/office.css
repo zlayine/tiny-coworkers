@@ -74,8 +74,26 @@ h1 {
   font-size: 14px;
   font-weight: 650;
 }
-.subtitle span {
-  margin: 0 3px;
+.brand-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#update {
+  background: #107052;
+  color: white;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 750;
+  padding: 3px 8px;
+}
+#update:hover {
+  background: #08533c;
+}
+@media (max-width: 480px) {
+  .brand-info:has(#update:not([hidden])) .subtitle {
+    display: none;
+  }
 }
 .summary {
   font-size: 19px;

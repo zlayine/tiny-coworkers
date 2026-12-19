@@ -1,3 +1,4 @@
+import { availableRelease } from './release.mjs'
 import { route } from './routes.mjs'
 import { host, port, localhostName, workDirectory, backgroundFile, localAddress } from './settings.mjs'
 import { DatabaseSync } from 'node:sqlite'
@@ -24,6 +25,11 @@ function collect(history, lookup, now, pending) {
 }
 mkdirSync(workDirectory, { recursive: true, mode: 0o700 })
 const updates = inbox(fileURLToPath(new URL('office-updates.json', workDirectory)))
+let release
+async function checkRelease() {
+  release = await availableRelease()
+  setTimeout(checkRelease, 15 * 60 * 1000).unref()
+}
 let current
 let unsaved = []
 function refresh() {
@@ -71,6 +77,7 @@ const server = createServer((req, res) => {
     }
   }
   res.setHeader('X-Office-Revision', revision)
+  if (release) res.setHeader('X-Office-Update', release)
   if (!current || Date.now() - current.now > 1000) refresh()
   if (!current) return res.writeHead(503).end()
   res
@@ -102,6 +109,7 @@ function claimOffice() {
 }
 
 function ready() {
+  checkRelease()
   refresh()
   setInterval(refresh, 2500)
   const bound = server.address().port
